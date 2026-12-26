@@ -42,4 +42,19 @@ Quitar lo de pagina en chamba y publicar los resultados actuales.
   - Calendarios
   - Porcentaje de aprobacion
   - Progreso del semestre
+<<<<<<< HEAD
 #### Consulta de tramites
+
+## Backends (Google Apps Script · clasp · solo JSON)
+Ningún Apps Script sirve HTML: todo el front se gestiona aquí (GitHub Pages).
+Las carpetas `servicios/*_appscript/` están ignoradas por `.gitignore` y se
+sincronizan localmente con `clasp` (ver su README).
+
+| Servicio | Script ID | Front en el portal | URL `/exec` |
+| -------- | --------- | ------------------ | ----------- |
+| Comentarios | `1c4tC-Ico3jvm74pXEDbkxlK3Vm2y_RTbO2Q7U6puAcmAPCvJJbelPgcO` | `index.html` → `js/comentarios.js` | `AKfycbzIGxBHDcbtJAySBVZIR1uz96OEqsps6bpjEE-TEeuEL0nMce52LIQroT6WaOmM6r6A-A` |
+| Casilleros | `1vaNec9bqkKgoMCVKMMZDclVoGM0n1nTvlWelrrMWbxy7hSEO0h2EpiqR` | `servicios/casilleros.html` + `servicios/casilleros-admin.html` (gestor) | `AKfycbyXvPUBKZwZpWFwHyMY94TWCuX-cpJpCAtQTKyBTy4rgvjbZVXI6b02UySSpjtT2--0` |
+| Visitas | ver `servicios/visitas_appscript/README.md` | `js/visitas.js` | ver README |
+
+Tras `clasp push` en alguna carpeta, actualizar su implementación con
+`clasp deploy -i <ID de implementación>` para mantener las mismas URLs `/exec`.

@@ -29,5 +29,6 @@ Lista viva de ideas y pendientes. Marca lo que ya se hizo. (Nuevas ideas siempre
 
 ## 🔧 Mantenimiento
 - [ ] Limpiar/descartar `index2.html` (backup viejo del amigo) cuando ya no se necesite
-- [ ] Documentar en un solo lugar los Web Apps activos (casilleros, comentarios, visitas) y sus Sheets
+- [x] Documentar en un solo lugar los Web Apps activos (casilleros, comentarios, visitas) y sus Sheets (ver `README.md`)
+- [x] Backends vinculados con `clasp` y sin HTML: panel del gestor migrado a `servicios/casilleros-admin.html`
 - [ ] Revisar caché de JS tras cada cambio (cache-buster) para que los alumnos vean la versión nueva

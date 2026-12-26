@@ -6,3 +6,6 @@
 
 # Contador de visitas (Apps Script): backend NO se publica.
 /servicios/visitas_appscript/
+# Control/admin backend (clasp, Apps Script privado): NO se publica.
+# (también cubierto por patrones anteriores; se deja explícito)
+/servicios/control_appscript/

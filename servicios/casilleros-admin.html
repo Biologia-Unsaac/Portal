@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestor de Casilleros · Biología UNSAAC</title>
+<link rel="icon" type="image/x-icon" href="../favicon.ico">
+<link rel="stylesheet" href="css/casilleros-admin.css?v=20261225">
+<script>
+    window.CASILLEROS_URL = "https://script.google.com/macros/s/AKfycbyXvPUBKZwZpWFwHyMY94TWCuX-cpJpCAtQTKyBTy4rgvjbZVXI6b02UySSpjtT2--0/exec";
+</script>
+</head>
+<body>
+
+<div class="barra-volver">
+  <a href="../index.html">← Volver al portal</a>
+</div>
+
+<header>
+  <div>
+    <h1>Gestor de Casilleros</h1>
+    <div class="sub">Escuela Profesional de Biología · UNSAAC</div>
+  </div>
+  <div class="top-derecha">
+    <span id="semestre-pill" class="semestre-pill oculto"></span>
+    <button class="btn btn-gris oculto" id="btn-salir">Salir</button>
+  </div>
+</header>
+
+<!-- ══════════════════════════════════════════
+     VERIFICANDO SESIÓN (splash al recargar)
+══════════════════════════════════════════ -->
+<main id="vista-verificando" class="oculto">
+  <div style="text-align:center;padding:80px 20px;color:var(--gris)">
+    <div style="font-size:2rem;margin-bottom:10px">🔐</div>
+    <div style="font-size:.9rem">Verificando sesión…</div>
+  </div>
+</main>
+
+<!-- ══════════════════════════════════════════
+     LOGIN
+══════════════════════════════════════════ -->
+<main id="vista-login">
+  <div class="login-box">
+    <h3>Acceso del gestor</h3>
+    <form id="form-login">
+      <div class="campo">
+        <label>Contraseña única</label>
+        <input type="password" id="clave" autocomplete="current-password" required>
+      </div>
+      <div id="login-error" class="err-msg"></div>
+      <button class="btn btn-verde" style="width:100%;margin-top:8px">Ingresar</button>
+    </form>
+  </div>
+</main>
+
+<!-- ══════════════════════════════════════════
+     DASHBOARD
+══════════════════════════════════════════ -->
+<main id="vista-dash" class="oculto">
+
+  <div class="stats">
+    <div class="stat pend"><b id="s-obs">–</b><span>En revisión</span></div>
+    <div class="stat act"><b id="s-act">–</b><span>Activos</span></div>
+    <div class="stat ven"><b id="s-ven">–</b><span>Vencidos</span></div>
+    <div class="stat rech"><b id="s-rec">–</b><span>Rechazados</span></div>
+    <div class="stat"><b id="s-lib">–</b><span>Liberados</span></div>
+    <div class="stat"><b id="s-libres">–</b><span>Libres</span></div>
+  </div>
+
+  <div class="barra-filtros">
+    <button class="btn filtro on" data-estado="En Observación">En revisión</button>
+    <button class="btn filtro" data-estado="Activo">Activos</button>
+    <button class="btn filtro" data-estado="Vencido">Vencidos</button>
+    <button class="btn filtro" data-estado="Rechazado">Rechazados</button>
+    <button class="btn filtro" data-estado="Liberado">Liberados</button>
+    <button class="btn filtro" data-estado="">Todos</button>
+    <input type="search" id="buscar" placeholder="Buscar por código o nombre…">
+    <button class="btn btn-gris" id="btn-historial">Historial</button>
+    <button class="btn btn-verde" id="btn-nuevo">+ Nueva reserva</button>
+    <button class="btn btn-azul" id="btn-config" title="Diagnóstico y configuración del sistema">⚙ Configurar</button>
+    <button class="btn btn-rojo" id="btn-archivar" title="Cierra el semestre, archiva los registros del REGISTRO en el HISTORIAL y libera los casilleros">Archivar semestre</button>
+  </div>
+
+  <div class="aviso" id="aviso-vacio"></div>
+  <div class="aviso" id="aviso-reservas"></div>
+
+  <div class="tabla-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Código</th>
+          <th>Estudiante</th>
+          <th>Celular</th>
+          <th>Casillero</th>
+          <th>Semestre</th>
+          <th>Vence</th>
+          <th>Estado</th>
+          <th>Voucher</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tabla-body"></tbody>
+    </table>
+    <div id="cargando">Cargando…</div>
+  </div>
+</main>
+
+<!-- ══════════════════════════════════════════
+     MODAL: NUEVA RESERVA (presencial / con voucher)
+══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-reserva">
+  <div class="modal">
+    <h2 id="modal-reserva-titulo">Nueva reserva</h2>
+
+    <!-- toggle tipo pago -->
+    <div class="tipo-pago">
+      <button type="button" id="tp-digital" class="activo" onclick="setTipoPago('digital')">
+        📎 Con voucher digital
+      </button>
+      <button type="button" id="tp-fisico" onclick="setTipoPago('fisico')">
+        💵 Pago físico (en persona)
+      </button>
+    </div>
+
+    <form id="form-reserva">
+      <!-- datos del alumno -->
+      <div class="campo">
+        <label>Casillero disponible</label>
+        <select id="r-casillero" required><option value="">Cargando…</option></select>
+      </div>
+      <div class="campo fila2">
+        <div>
+          <label>Código universitario</label>
+          <input type="text" id="r-codigo" maxlength="6" inputmode="numeric" required placeholder="6 dígitos">
+        </div>
+        <div>
+          <label>Ciclo</label>
+          <input type="text" id="r-ciclo" placeholder="III">
+        </div>
+      </div>
+      <div class="campo">
+        <label>Nombre completo</label>
+        <input type="text" id="r-nombre" required autocomplete="off">
+      </div>
+      <div class="campo fila2">
+        <div>
+          <label>Correo universitario</label>
+          <input type="email" id="r-correo" placeholder="codigo@unsaac.edu.pe">
+        </div>
+        <div>
+          <label>Celular</label>
+          <input type="text" id="r-celular" maxlength="9" inputmode="numeric" required placeholder="9xxxxxxxx">
+        </div>
+      </div>
+
+      <!-- VOUCHER DIGITAL -->
+      <div id="seccion-voucher">
+        <hr class="separador">
+        <div class="campo">
+          <label>Voucher de pago</label>
+          <div class="upload-area" id="drop-reserva">
+            <input type="file" id="r-voucher-file" accept="image/*,application/pdf" tabindex="-1">
+            <div class="upload-icon">🧾</div>
+            <p>Arrastra el voucher aquí o haz clic para seleccionar</p>
+            <p style="margin-top:4px;font-size:.72rem;color:#94a3b8">JPG, PNG, PDF — máx. 5 MB</p>
+            <div class="upload-nombre" id="r-voucher-nombre"></div>
+          </div>
+          <img id="r-preview" class="preview-thumb" alt="Vista previa del voucher">
+        </div>
+        <p style="font-size:.75rem;color:var(--gris)">
+          El registro quedará <strong>En Observación</strong> hasta que confirmes manualmente el pago.
+        </p>
+      </div>
+
+      <!-- PAGO FÍSICO -->
+      <div id="seccion-fisico" class="oculto">
+        <hr class="separador">
+        <div style="background:#dcfce7;border-radius:8px;padding:10px 12px;font-size:.8rem;color:#0c5a10;margin-bottom:4px">
+          ✅ El pago fue recibido en persona. El casillero quedará <strong>Activo al instante</strong>.
+        </div>
+        <div class="campo mt-4">
+          <label>Nota interna (opcional)</label>
+          <textarea id="r-nota" placeholder="Ej: pagó con billete de S/10, vuelto dado…"></textarea>
+        </div>
+      </div>
+
+      <div id="reserva-error" class="err-msg"></div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-gris" onclick="cerrarReserva()">Cancelar</button>
+        <button type="submit" class="btn btn-verde" id="btn-reserva-submit">Registrar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     LIGHTBOX — visor de voucher
+══════════════════════════════════════════ -->
+<div id="lightbox">
+  <div class="lb-toolbar">
+    <span class="lb-nombre" id="lb-nombre"></span>
+    <a id="lb-link" href="#" target="_blank" rel="noopener">Abrir en Drive ↗</a>
+    <button onclick="cerrarLightbox()">✕ Cerrar</button>
+  </div>
+  <img id="lb-img" src="" alt="Voucher">
+  <div id="lb-iframe-wrap" style="width:min(800px,94vw);height:70vh;display:none">
+    <iframe id="lb-iframe" src="" style="width:100%;height:100%;border:0;border-radius:8px"></iframe>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MODAL: DETALLE DEL CASILLERO (casillero + persona + voucher)
+══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-detalle">
+  <div class="modal" style="width:min(680px,100%)">
+    <h2 id="detalle-titulo">Detalle del casillero</h2>
+    <div id="detalle-cuerpo"></div>
+    <div class="modal-footer" id="detalle-pie"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MODAL: CONFIGURACIÓN (diagnóstico del sistema)
+══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-config">
+  <div class="modal" style="width:min(720px,100%)">
+    <h2>Configuración del sistema</h2>
+    <p style="font-size:.8rem;color:var(--gris);margin-bottom:12px">
+      Estado de instalación y acciones de mantenimiento. Nada aquí borra datos:
+      las hojas se crean solo si faltan y los casilleros solo si no están.
+    </p>
+
+    <div class="caja switch-line" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--borde);border-radius:8px;margin-bottom:10px">
+      <div>
+        <strong>Reservas / renovaciones en el portal</strong>
+        <div id="cfg-reservas-estado" style="font-size:.78rem;color:var(--gris)">…</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="cfg-reservas-toggle">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div id="cfg-reporte" style="background:var(--fondo);border:1px solid var(--borde);border-radius:8px;padding:10px 12px;font-size:.8rem;line-height:1.6;white-space:pre-wrap;min-height:60px"></div>
+
+    <div class="modal-footer" style="flex-wrap:wrap;gap:6px">
+      <button class="btn btn-azul" id="btn-cfg-revisar">Revisar instalación</button>
+      <button class="btn btn-verde" id="btn-cfg-aplicar">Aplicar configuración (crea lo faltante)</button>
+      <button class="btn btn-gris" id="btn-cfg-keepalive">Instalar mantenedor 10 min</button>
+      <button class="btn btn-gris" id="btn-cfg-vencidos">Marcar vencidos</button>
+      <button class="btn btn-gris" onclick="cerrarConfig()" style="margin-left:auto">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/casilleros-admin.js?v=20261225"></script>
+</body>
+</html>
