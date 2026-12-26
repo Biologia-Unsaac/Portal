@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gestor de Casilleros · Biología UNSAAC</title>
 <link rel="icon" type="image/x-icon" href="../favicon.ico">
-<link rel="stylesheet" href="css/casilleros-admin.css?v=20261225">
+<link rel="stylesheet" href="css/casilleros-admin.css?v=20261226">
 <script>
     window.CASILLEROS_URL = "https://script.google.com/macros/s/AKfycbyXvPUBKZwZpWFwHyMY94TWCuX-cpJpCAtQTKyBTy4rgvjbZVXI6b02UySSpjtT2--0/exec";
 </script>
@@ -80,11 +80,21 @@
     <button class="btn filtro" data-estado="Liberado">Liberados</button>
     <button class="btn filtro" data-estado="">Todos</button>
     <input type="search" id="buscar" placeholder="Buscar por código o nombre…">
-    <button class="btn btn-gris" id="btn-historial">Historial</button>
     <button class="btn btn-verde" id="btn-nuevo">+ Nueva reserva</button>
-    <button class="btn btn-azul" id="btn-config" title="Diagnóstico y configuración del sistema">⚙ Configurar</button>
-    <button class="btn btn-rojo" id="btn-archivar" title="Cierra el semestre, archiva los registros del REGISTRO en el HISTORIAL y libera los casilleros">Archivar semestre</button>
   </div>
+
+  <details class="panel-avanzado">
+    <summary>Opciones avanzadas</summary>
+    <div class="avanzado-cuerpo">
+      <p class="avanzado-nota">Acciones de mantenimiento. Úsalas solo cuando sea necesario.</p>
+      <div class="avanzado-botones">
+        <button class="btn btn-gris" id="btn-historial">Historial</button>
+        <button class="btn btn-azul" id="btn-config">Configuración</button>
+        <button class="btn btn-gris" id="btn-cambiar-clave">Cambiar contraseña</button>
+        <button class="btn btn-rojo" id="btn-archivar" title="Cierra el semestre, archiva los registros y libera los casilleros">Archivar semestre</button>
+      </div>
+    </div>
+  </details>
 
   <div class="aviso" id="aviso-vacio"></div>
   <div class="aviso" id="aviso-reservas"></div>
@@ -120,10 +130,10 @@
     <!-- toggle tipo pago -->
     <div class="tipo-pago">
       <button type="button" id="tp-digital" class="activo" onclick="setTipoPago('digital')">
-        📎 Con voucher digital
+        Con voucher digital
       </button>
       <button type="button" id="tp-fisico" onclick="setTipoPago('fisico')">
-        💵 Pago físico (en persona)
+        Pago físico (en persona)
       </button>
     </div>
 
@@ -165,7 +175,7 @@
           <label>Voucher de pago</label>
           <div class="upload-area" id="drop-reserva">
             <input type="file" id="r-voucher-file" accept="image/*,application/pdf" tabindex="-1">
-            <div class="upload-icon">🧾</div>
+            <div class="upload-icon">+</div>
             <p>Arrastra el voucher aquí o haz clic para seleccionar</p>
             <p style="margin-top:4px;font-size:.72rem;color:#94a3b8">JPG, PNG, PDF — máx. 5 MB</p>
             <div class="upload-nombre" id="r-voucher-nombre"></div>
@@ -181,7 +191,7 @@
       <div id="seccion-fisico" class="oculto">
         <hr class="separador">
         <div style="background:#dcfce7;border-radius:8px;padding:10px 12px;font-size:.8rem;color:#0c5a10;margin-bottom:4px">
-          ✅ El pago fue recibido en persona. El casillero quedará <strong>Activo al instante</strong>.
+          El pago fue recibido en persona. El casillero quedará <strong>activo al instante</strong>.
         </div>
         <div class="campo mt-4">
           <label>Nota interna (opcional)</label>
@@ -259,6 +269,35 @@
   </div>
 </div>
 
-<script src="js/casilleros-admin.js?v=20261225"></script>
+<!-- ══════════════════════════════════════════
+     MODAL: CAMBIAR CONTRASEÑA
+══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-clave">
+  <div class="modal" style="width:min(460px,100%)">
+    <h2>Cambiar contraseña</h2>
+    <p style="font-size:.82rem;color:var(--gris);margin-bottom:14px">La contraseña se guarda de forma segura en el sistema. Al cambiarla, se cerrarán las sesiones activas.</p>
+    <form id="form-clave">
+      <div class="campo">
+        <label for="clave-actual">Contraseña actual</label>
+        <input type="password" id="clave-actual" autocomplete="current-password" required>
+      </div>
+      <div class="campo">
+        <label for="clave-nueva">Nueva contraseña</label>
+        <input type="password" id="clave-nueva" autocomplete="new-password" minlength="6" required placeholder="Mínimo 6 caracteres">
+      </div>
+      <div class="campo">
+        <label for="clave-nueva2">Confirmar nueva contraseña</label>
+        <input type="password" id="clave-nueva2" autocomplete="new-password" minlength="6" required>
+      </div>
+      <div id="clave-error" class="err-msg"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-gris" onclick="cerrarClave()">Cancelar</button>
+        <button type="submit" class="btn btn-verde" id="btn-clave-submit">Guardar contraseña</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="js/casilleros-admin.js?v=20261226"></script>
 </body>
 </html>

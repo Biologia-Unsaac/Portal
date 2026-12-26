@@ -82,7 +82,11 @@ document.getElementById("form-login").addEventListener("submit", function (ev) {
 });
 
 document.getElementById("btn-salir").addEventListener("click", function () {
-  limpiarSesion(); mostrarLogin();
+  var t = TOKEN; limpiarSesion(); mostrarLogin();
+  if (t && API_URL) {
+    fetch(API_URL, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body: JSON.stringify({ accion:"admin", op:"logout", tok:t }) }).catch(function(){});
+  }
 });
 
 function entrar() {
@@ -504,7 +508,7 @@ document.getElementById("btn-config").addEventListener("click", abrirConfig);
 document.getElementById("btn-cfg-revisar").addEventListener("click", revisarConfig);
 
 document.getElementById("btn-cfg-aplicar").addEventListener("click", function () {
-  if (!confirm("¿Aplicar configuración?\n\nCrea las hojas que falten, siembra casilleros faltantes, fija el semestre y la clave del gestor desde las variables del backend (Código.js). No borra datos existentes.")) return;
+  if (!confirm("¿Aplicar configuración?\n\nCrea las hojas que falten, siembra casilleros faltantes y fija el semestre desde la configuración del backend. No borra datos ni cambia la contraseña.")) return;
   reportarConfig("Aplicando configuración (puede tardar unos segundos)…");
   api({ accion: "admin", op: "aplicarconfig", tok: TOKEN })
     .then(function (r) {
@@ -534,18 +538,25 @@ document.getElementById("btn-cfg-vencidos").addEventListener("click", function (
 
 document.getElementById("cfg-reservas-toggle").addEventListener("change", function () {
   var activo = this.checked;
+  var el = this;
   api({ accion: "admin", op: "reservas", tok: TOKEN, activo: activo })
-    .then(function (r) {
+    .then(function () {
       pintarToggleReservas(activo);
       mostrarAvisoReservas(activo);
       cargarResumen();
     })
     .catch(function (e) {
-      document.getElementById("cfg-reservas-toggle").checked = !activo;
+      el.checked = !activo;
       alert(errMsg(e, "No se pudo cambiar."));
       sesionCaida(e);
     });
 });
+
+/* Cambio de contraseña */
+var btnCambiarClave = document.getElementById("btn-cambiar-clave");
+if (btnCambiarClave) btnCambiarClave.addEventListener("click", abrirClave);
+var formClave = document.getElementById("form-clave");
+if (formClave) formClave.addEventListener("submit", enviarCambioClave);
 
 function reportarConfig(texto) {
   document.getElementById("cfg-reporte").textContent = texto || "";
@@ -554,9 +565,40 @@ function reportarConfig(texto) {
 function mostrarAvisoReservas(activo) {
   var aviso = document.getElementById("aviso-reservas");
   if (activo) { aviso.textContent = ""; return; }
-  aviso.textContent = "⚠ Las reservas y renovaciones del portal están DESHABILITADAS. Actívalas desde Configurar.";
+  aviso.textContent = "Las reservas y renovaciones del portal están deshabilitadas. Actívalas desde Configuración."
 }
 
+
+/* ════════════════════════════════════════════════════════════
+   CAMBIAR CONTRASEÑA
+════════════════════════════════════════════════════════════ */
+function abrirClave() {
+  ["clave-actual","clave-nueva","clave-nueva2"].forEach(function(id){ var el=document.getElementById(id); if(el) el.value=""; });
+  var err = document.getElementById("clave-error"); if (err) err.textContent = "";
+  document.getElementById("modal-clave").classList.add("abierto");
+}
+function cerrarClave() { document.getElementById("modal-clave").classList.remove("abierto"); }
+
+function enviarCambioClave(ev) {
+  ev.preventDefault();
+  var actual = document.getElementById("clave-actual").value;
+  var nueva = document.getElementById("clave-nueva").value;
+  var nueva2 = document.getElementById("clave-nueva2").value;
+  var err = document.getElementById("clave-error");
+  var btn = document.getElementById("btn-clave-submit");
+  err.textContent = "";
+  if (nueva !== nueva2) { err.textContent = "La confirmación no coincide."; return; }
+  if (nueva.length < 6) { err.textContent = "La nueva contraseña debe tener al menos 6 caracteres."; return; }
+  btn.disabled = true; btn.textContent = "Guardando…";
+  api({ accion:"admin", op:"cambiarclave", tok:TOKEN, actual: actual, nueva: nueva })
+    .then(function(r) {
+      if (r.token) { TOKEN = r.token; sesionGuardar("cas_gestor_token", TOKEN); sesionGuardar(TOKEN_TS_KEY, String(Date.now())); }
+      cerrarClave();
+      alert("Contraseña actualizada.");
+    })
+    .catch(function(e) { err.textContent = errMsg(e, "No se pudo cambiar la contraseña."); sesionCaida(e); })
+    .finally(function(){ btn.disabled = false; btn.textContent = "Guardar contraseña"; });
+}
 /* ════════════════════════════════════════════════════════════
    LIGHTBOX — ver voucher
 ════════════════════════════════════════════════════════════ */

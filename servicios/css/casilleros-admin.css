@@ -80,6 +80,30 @@
   .filtro { background: var(--borde); color: #334155; }
   .filtro.on { background: var(--verde); color: #fff; }
 
+  /* ── PANEL AVANZADO ── */
+  .panel-avanzado {
+    margin: 4px 0 14px;
+    border: 1px solid var(--borde);
+    border-radius: 10px;
+    background: #fff;
+  }
+  .panel-avanzado summary {
+    padding: 10px 14px;
+    cursor: pointer;
+    font-size: .84rem;
+    font-weight: 600;
+    color: #475569;
+    user-select: none;
+    list-style: none;
+  }
+  .panel-avanzado summary::-webkit-details-marker { display: none; }
+  .panel-avanzado summary::before { content: "▸ "; color: #64748b; }
+  .panel-avanzado[open] summary::before { content: "▾ "; }
+  .panel-avanzado[open] summary { border-bottom: 1px solid var(--borde); }
+  .avanzado-cuerpo { padding: 12px 14px; }
+  .avanzado-nota { font-size: .78rem; color: var(--gris); margin: 0 0 10px; }
+  .avanzado-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
   /* ── TABLA ── */
   .tabla-wrap {
     background: #fff; border-radius: 12px;
