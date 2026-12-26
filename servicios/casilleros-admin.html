@@ -31,9 +31,9 @@
      VERIFICANDO SESIÓN (splash al recargar)
 ══════════════════════════════════════════ -->
 <main id="vista-verificando" class="oculto">
-  <div style="text-align:center;padding:80px 20px;color:var(--gris)">
-    <div style="font-size:2rem;margin-bottom:10px">🔐</div>
-    <div style="font-size:.9rem">Verificando sesión…</div>
+  <div class="verificando">
+    <div class="verificando-spinner" aria-hidden="true"></div>
+    <div class="verificando-texto">Verificando sesión…</div>
   </div>
 </main>
 
@@ -44,17 +44,16 @@
   <div class="login-shell">
     <div class="login-box">
       <p class="login-kicker">Portal Biología</p>
-      <h3>Iniciar sesión</h3>
-      <p class="login-sub">Acceso para el gestor de casilleros. Solo personal autorizado.</p>
+      <h3>Acceso de gestión</h3>
+      <p class="login-sub">Ingresa para administrar las reservas de casilleros.</p>
       <form id="form-login">
         <div class="campo">
           <label for="clave">Contraseña</label>
-          <input type="password" id="clave" autocomplete="current-password" placeholder="Ingresa tu contraseña" required>
+          <input type="password" id="clave" autocomplete="current-password" placeholder="Tu contraseña" required>
         </div>
         <div id="login-error" class="err-msg"></div>
-        <button class="btn btn-verde" style="width:100%;margin-top:8px">Entrar</button>
+        <button class="btn btn-verde btn-login">Entrar</button>
       </form>
-      <p class="login-note">Este panel se gestiona en GitHub Pages y se conecta a la API de casilleros (sin HTML en Apps Script).</p>
     </div>
   </div>
 </main>
