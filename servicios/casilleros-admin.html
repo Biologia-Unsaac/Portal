@@ -5,27 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gestor de Casilleros · Biología UNSAAC</title>
 <link rel="icon" type="image/x-icon" href="../favicon.ico">
-<link rel="stylesheet" href="css/casilleros-admin.css?v=20261226">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="css/casilleros.css?v=20260913">
+<link rel="stylesheet" href="css/casilleros-admin.css?v=20261226e">
 <script>
     window.CASILLEROS_URL = "https://script.google.com/macros/s/AKfycbyXvPUBKZwZpWFwHyMY94TWCuX-cpJpCAtQTKyBTy4rgvjbZVXI6b02UySSpjtT2--0/exec";
 </script>
 </head>
 <body>
-
-<div class="barra-volver">
-  <a href="../index.html">← Volver al portal</a>
-</div>
-
-<header>
-  <div>
-    <h1>Gestor de Casilleros</h1>
-    <div class="sub">Escuela Profesional de Biología · UNSAAC</div>
-  </div>
-  <div class="top-derecha">
+  <div class="back-home-wrap" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+    <a href="casilleros.html" class="back-home-btn">Volver a casilleros</a>
     <span id="semestre-pill" class="semestre-pill oculto"></span>
-    <button class="btn btn-gris oculto" id="btn-salir">Salir</button>
   </div>
-</header>
+
+  <div class="hero-container">
+    <header class="header-trapezoid">
+      <div class="header-content">
+        <div class="logo"><p>Gestión de Casilleros</p></div>
+      </div>
+    </header>
+    <div class="bloque_msg">
+      <div class="bloque_msg_overlay"></div>
+      <div class="bloque_msg_consejo">
+        <p>Panel interno para revisar reservas, aprobar pagos y administrar casilleros.</p>
+      </div>
+    </div>
+  </div>
 
 <!-- ══════════════════════════════════════════
      VERIFICANDO SESIÓN (splash al recargar)
@@ -61,7 +66,18 @@
 <!-- ══════════════════════════════════════════
      DASHBOARD
 ══════════════════════════════════════════ -->
-<main id="vista-dash" class="oculto">
+<main id="vista-dash" class="oculto cas-admin-main">
+
+  <div class="cas-admin-top">
+    <div>
+      <span class="cas-label">PANEL INTERNO</span>
+      <h2 class="cas-admin-title">Gestión de reservas</h2>
+      <p class="cas-admin-sub">Revisa solicitudes, aprueba pagos y controla el estado de los casilleros.</p>
+    </div>
+    <div class="cas-admin-top-actions">
+      <button class="btn btn-gris oculto" id="btn-salir">Salir</button>
+    </div>
+  </div>
 
   <div class="stats">
     <div class="stat pend"><b id="s-obs">–</b><span>En revisión</span></div>
@@ -70,7 +86,46 @@
     <div class="stat rech"><b id="s-rec">–</b><span>Rechazados</span></div>
     <div class="stat"><b id="s-lib">–</b><span>Liberados</span></div>
     <div class="stat"><b id="s-libres">–</b><span>Libres</span></div>
+    <div class="stat dinero"><b id="s-cobrado">S/ –</b><span>Cobrado (estimado)</span></div>
+    <div class="stat"><b id="s-pendiente">S/ –</b><span>Pendiente (revisión)</span></div>
   </div>
+  <p class="stats-nota">Recaudación estimada por tarifa: metal (A) S/ 15, melamina (C) S/ 20. No reemplaza el registro contable.</p>
+
+  <!-- ══════════════════════════════════════════
+       VISTA DEL CASILLERO (mismo plano que casilleros.html)
+  ══════════════════════════════════════════ -->
+  <section class="cas-admin-vista">
+    <div class="cas-vista-head">
+      <div>
+        <span class="cas-label">VISTA DEL CASILLERO</span>
+        <h3 class="cas-vista-title">Plano de casilleros</h3>
+        <p class="cas-vista-sub">Haz clic en una puerta para ver los datos registrados, o escribe el número.</p>
+      </div>
+      <div class="cas-vista-buscar">
+        <input type="search" id="buscar-casillero" placeholder="Casillero (ej. A12 o C5)" aria-label="Buscar casillero" autocomplete="off">
+        <button type="button" class="btn btn-azul" id="btn-ir-casillero">Ir</button>
+      </div>
+    </div>
+
+    <div class="cas-admin-plano-layout">
+      <div class="cas-plano cas-plano-admin">
+        <div class="cas-leyenda">
+          <span class="cas-ley celeste"></span> Melamina (C) — S/ 20
+          <span class="cas-ley azul"></span> Metal (A) — S/ 15
+          <span class="cas-ley observado"></span> En revisión
+          <span class="cas-ley ocupado"></span> Ocupado
+        </div>
+        <p id="semestre-plano" class="cas-semestre">—</p>
+        <div class="cas-stage-wrap cas-admin-stage-wrap">
+          <div class="cas-stage" id="admin-stage"></div>
+        </div>
+      </div>
+
+      <aside class="cas-ficha-panel" id="ficha-casillero" aria-live="polite">
+        <p class="cas-ficha-vacio">Selecciona un casillero en el plano para ver sus datos registrados.</p>
+      </aside>
+    </div>
+  </section>
 
   <div class="barra-filtros">
     <button class="btn filtro on" data-estado="En Observación">En revisión</button>
@@ -91,8 +146,10 @@
         <button class="btn btn-gris" id="btn-historial">Historial</button>
         <button class="btn btn-azul" id="btn-config">Configuración</button>
         <button class="btn btn-gris" id="btn-cambiar-clave">Cambiar contraseña</button>
+        <button class="btn btn-gris" id="btn-conflictos">Ver conflictos</button>
         <button class="btn btn-rojo" id="btn-archivar" title="Cierra el semestre, archiva los registros y libera los casilleros">Archivar semestre</button>
       </div>
+      <div id="conflictos-reporte" class="conflictos-reporte"></div>
     </div>
   </details>
 
@@ -298,6 +355,6 @@
   </div>
 </div>
 
-<script src="js/casilleros-admin.js?v=20261226"></script>
+<script src="js/casilleros-admin.js?v=20261226e"></script>
 </body>
 </html>

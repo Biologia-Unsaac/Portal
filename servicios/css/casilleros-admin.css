@@ -1,6 +1,6 @@
   :root {
-    --verde: #0c7120; --verde-osc: #095418; --verde-claro: #dcfce7;
-    --amarillo: #fbbf24; --texto: #1c2826; --gris: #64748b;
+    --verde: var(--ac, #0c7120); --verde-osc: #095418; --verde-claro: #dcfce7;
+    --amarillo: #fbbf24; --texto: var(--texto, #1c2826); --gris: #64748b;
     --rojo: #b91c1c; --rojo-claro: #fee2e2;
     --borde: #e2e8f0; --fondo: #f1f5f9;
   }
@@ -9,27 +9,23 @@
     font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
     background: var(--fondo); color: var(--texto); line-height: 1.5;
   }
-  .barra-volver {
-    padding: 12px 16px 0;
-  }
-  .barra-volver a {
-    color: #2b6cb0; text-decoration: none; font-weight: 600; font-size: .85rem;
-  }
-  .barra-volver a:hover { text-decoration: underline; }
 
-  /* ── HEADER ── */
-  header {
-    background: linear-gradient(135deg, #14366a, #0c7120);
-    color: #fff; padding: 14px 20px;
-    display: flex; justify-content: space-between; align-items: center;
-    flex-wrap: wrap; gap: 10px; position: sticky; top: 0; z-index: 40;
+  /* ── CONTENEDOR (visión similar a reserva) ── */
+  .cas-admin-main {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 28px 20px 70px;
   }
-  header h1 { font-size: 1.1rem; font-weight: 700; }
-  header .sub { font-size: .78rem; opacity: .82; margin-top: 2px; }
-  .top-derecha { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .cas-admin-top {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 16px; flex-wrap: wrap; margin-bottom: 18px;
+  }
+  .cas-admin-title { font-size: 1.7rem; color: var(--texto); margin: 6px 0 6px; font-weight: 700; }
+  .cas-admin-sub { color: #64748b; font-size: .96rem; margin: 0; }
+  .cas-admin-top-actions { display:flex; align-items:center; gap:10px; }
   .semestre-pill {
-    background: rgba(255,255,255,.18); border-radius: 20px;
-    padding: 3px 12px; font-size: .78rem; font-weight: 600;
+    background: #fff; border: 1px solid #dbe5dd; color: #2f6b45;
+    border-radius: 20px; padding: 6px 14px; font-size: .78rem; font-weight: 700;
   }
 
   /* ── BOTONES ── */
@@ -55,7 +51,7 @@
   /* ── STATS ── */
   .stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px; margin-bottom: 14px;
   }
   .stat {
@@ -403,6 +399,103 @@
   .verificando-texto { font-size: .9rem; }
 
   @media (max-width: 600px) {
-    .stats { grid-template-columns: repeat(3, 1fr); }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .barra-filtros .btn-verde { width: 100%; }
+  }
+
+  /* ── NOTA Y REPORTE DE CONFLICTOS ── */
+  .stats-nota { font-size: .76rem; color: var(--gris); margin: -4px 0 14px; }
+  .conflictos-reporte {
+    margin-top: 10px; font-size: .78rem; line-height: 1.6;
+    white-space: pre-line; color: #475569;
+  }
+  .conflictos-reporte .ok { color: var(--verde); font-weight: 600; }
+  .conflictos-reporte .bad { color: var(--rojo); font-weight: 700; }
+
+  /* ── VISTA DEL CASILLERO (plano interactivo + ficha) ── */
+  .cas-admin-vista { margin-bottom: 18px; }
+  .cas-vista-head {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .cas-vista-title { font-size: 1.08rem; font-weight: 700; color: var(--texto); margin: 0 0 2px; }
+  .cas-vista-sub { font-size: .82rem; color: var(--gris); margin: 0; }
+  .cas-vista-buscar { display: flex; gap: 6px; align-items: center; }
+  .cas-vista-buscar input {
+    width: 190px; padding: 8px 11px; border: 1px solid var(--borde);
+    border-radius: 8px; font-size: .85rem; font-family: inherit;
+    text-transform: uppercase;
+  }
+  .cas-vista-buscar input:focus { outline: 2px solid var(--verde); border-color: transparent; }
+
+  .cas-admin-plano-layout {
+    display: grid; grid-template-columns: 1fr; gap: 14px;
+  }
+  .cas-plano-admin { padding: 20px 18px 16px; }
+  .cas-plano-admin .cas-leyenda { margin-bottom: 8px; font-size: .78rem; gap: 8px 16px; }
+  .cas-plano-admin .cas-semestre { margin-bottom: 6px; font-size: .8rem; }
+  .cas-admin-stage-wrap { padding-bottom: 2px; }
+  .cas-admin-stage-wrap .cas-stage { gap: 20px; }
+  .cas-plano-admin .cas-locker-group.azul {
+    --cas-cell-w: 54px; --cas-cell-h: 74px; --cas-joint: 5px; padding: 8px;
+  }
+  .cas-plano-admin .cas-locker-group.celeste {
+    --cas-cell-w: 62px; --cas-cell-h: 86px; --cas-joint: 6px; padding: 9px;
+  }
+  .cas-plano-admin .cas-cell { cursor: pointer; }
+  .cas-plano-admin .cas-cell.alquilado,
+  .cas-plano-admin .cas-cell.observado { cursor: pointer; }
+  .cas-plano-admin .cas-cell:focus-visible { outline: 3px solid #ffd54a; outline-offset: 2px; }
+
+  .cas-ficha-panel {
+    background: #fff; border: 1px solid var(--borde); border-radius: 14px;
+    padding: 16px 18px; min-height: 120px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.07); font-size: .84rem;
+  }
+  .cas-ficha-vacio { color: var(--gris); font-size: .84rem; text-align: center; padding: 28px 8px; }
+  .cas-ficha-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--borde);
+    margin-bottom: 12px;
+  }
+  .cas-ficha-num { font-size: 1.45rem; font-weight: 800; color: var(--verde); line-height: 1.1; }
+  .cas-ficha-tipo { font-size: .78rem; color: var(--gris); margin-top: 2px; }
+  .cas-ficha-cuerpo {
+    display: grid; grid-template-columns: minmax(260px, 1fr) minmax(260px, 1fr);
+    gap: 14px; align-items: start;
+  }
+  .cas-ficha-acciones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .cas-ficha-alerta {
+    background: #fef9c3; color: #854d0e; border-radius: 8px;
+    padding: 8px 10px; font-size: .78rem; margin-bottom: 10px;
+  }
+  .cas-ficha-extra {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 12px; margin-top: 12px;
+  }
+  .cas-ficha-seccion {
+    background: #f8fafc; border: 1px solid var(--borde);
+    border-radius: 10px; padding: 9px 12px;
+  }
+  .cas-ficha-seccion > summary {
+    cursor: pointer; font-size: .76rem; font-weight: 700;
+    color: #475569; margin-bottom: 8px;
+  }
+  .cas-ficha-lista { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .cas-ficha-lista li { font-size: .77rem; color: #475569; border-left: 3px solid var(--borde); padding-left: 8px; }
+  .cas-ficha-lista li b { color: var(--texto); }
+  .cas-ficha-voucher { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .cas-ficha-voucher img {
+    max-width: 100%; max-height: 200px; object-fit: contain;
+    border-radius: 8px; border: 1px solid var(--borde); background: #fff;
+  }
+  .cas-ficha-voucher .voucher-acciones { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .cas-ficha-voucher .detalle-voucher img { max-height: 200px; }
+  .cas-ficha-error { color: var(--rojo); font-size: .8rem; margin-top: 8px; }
+  .cas-ficha-cargando { color: var(--gris); font-size: .82rem; text-align: center; padding: 24px 8px; }
+
+  @media (max-width: 720px) {
+    .cas-vista-buscar input { width: 150px; }
+    .cas-admin-stage-wrap .cas-stage { gap: 18px; }
+    .cas-ficha-cuerpo { grid-template-columns: 1fr; }
   }

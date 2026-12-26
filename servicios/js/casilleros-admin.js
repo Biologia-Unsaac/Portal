@@ -93,7 +93,7 @@ function entrar() {
   sesionGuardar(TOKEN_TS_KEY, String(Date.now())); // renovar timestamp en cada ingreso
   toggle("vista-login", false); toggle("vista-dash", true);
   toggle("btn-salir", true);
-  cargarResumen(); cargarLista();
+  cargarResumen(); cargarLista(); cargarPlano();
 }
 
 function mostrarLogin() {
@@ -119,6 +119,9 @@ function cargarResumen() {
     setText("s-rec",    r.conteo["Rechazado"] || 0);
     setText("s-lib",    r.conteo["Liberado"] || 0);
     setText("s-libres", r.libres);
+    var rec = r.recaudacion || {};
+    setText("s-cobrado", "S/ " + (rec.cobrado || 0));
+    setText("s-pendiente", "S/ " + (rec.pendiente || 0));
     if (r.semestre) setSemestrePill(r.semestre);
     if (r.reservasHabilitadas !== undefined) mostrarAvisoReservas(r.reservasHabilitadas);
   }).catch(function () {});
@@ -145,6 +148,339 @@ function cargarLista() {
       document.getElementById("aviso-vacio").textContent = errMsg(e, "Error de conexión.");
     });
 }
+
+/* ════════════════════════════════════════════════════════════
+   VISTA DEL CASILLERO — mismo plano que casilleros.html,
+   con ficha de los datos registrados al hacer clic en una puerta
+════════════════════════════════════════════════════════════ */
+var FILAS_PLANO = 4;
+var GRUPOS_PLANO = [
+  { tipo: "A", cols: 3 }, { tipo: "A", cols: 3 },
+  { tipo: "C", cols: 4 }, { tipo: "C", cols: 4 }, { tipo: "A", cols: 3 }
+];
+var casilleroSeleccionado = "";
+var estadoPlano = {};
+var fichaSeq = 0;
+
+/** Construye las 68 puertas (36 A + 32 C), igual que el plano público. */
+function construirPlanoAdmin() {
+  var stage = document.getElementById("admin-stage");
+  if (!stage) return;
+  stage.innerHTML = "";
+  var numPorSerie = { A: 0, C: 0 };
+
+  GRUPOS_PLANO.forEach(function (grupo) {
+    var seccion = document.createElement("section");
+    seccion.className = "cas-locker-group " + (grupo.tipo === "A" ? "azul" : "celeste");
+    var rejilla = document.createElement("div");
+    rejilla.className = "cas-grid";
+    rejilla.style.gridTemplateColumns = "repeat(" + grupo.cols + ", var(--cas-cell-w))";
+
+    for (var f = 0; f < FILAS_PLANO; f++) {
+      for (var c = 0; c < grupo.cols; c++) {
+        numPorSerie[grupo.tipo]++;
+        var num = grupo.tipo + numPorSerie[grupo.tipo];
+        var celda = document.createElement("div");
+        celda.className = "cas-cell free admin-cell";
+        celda.dataset.num = num;
+        celda.tabIndex = 0;
+        celda.setAttribute("role", "button");
+        celda.setAttribute("aria-label", "Casillero " + num);
+
+        var tag = document.createElement("span");
+        tag.className = "cas-tag"; tag.textContent = grupo.tipo;
+        var label = document.createElement("span");
+        label.className = "cas-num"; label.textContent = numPorSerie[grupo.tipo];
+        celda.appendChild(tag); celda.appendChild(label);
+        rejilla.appendChild(celda);
+      }
+    }
+    seccion.appendChild(rejilla);
+    stage.appendChild(seccion);
+  });
+  ajustarPlanoAdmin();
+}
+
+function ajustarPlanoAdmin() {
+  var stage = document.getElementById("admin-stage");
+  var wrap = document.querySelector(".cas-admin-stage-wrap");
+  if (!stage || !wrap) return;
+  if (window.innerWidth < 720) {
+    stage.style.transform = "none";
+    wrap.style.overflowX = "auto";
+    return;
+  }
+  var ancho = wrap.clientWidth || 700;
+  var scale = Math.min(1, ancho / (stage.scrollWidth || 1));
+  stage.style.transform = "scale(" + scale + ")";
+  wrap.style.overflowX = scale < 1 ? "hidden" : "auto";
+}
+
+function pintarPlanoAdmin(puertas) {
+  estadoPlano = {};
+  (puertas || []).forEach(function (p) { estadoPlano[String(p.n).toUpperCase()] = p.estado; });
+  document.querySelectorAll("#admin-stage .cas-cell").forEach(function (celda) {
+    var est = estadoPlano[celda.dataset.num] || "Disponible";
+    celda.classList.remove("alquilado", "observado", "free");
+    if (est === "En Observación") celda.classList.add("observado");
+    else if (est === "Disponible") celda.classList.add("free");
+    else celda.classList.add("alquilado");
+    celda.classList.toggle("selected", celda.dataset.num === casilleroSeleccionado);
+  });
+}
+
+function cargarPlano() {
+  return obtenerEstado().then(function (res) {
+    setText("semestre-plano", res.semestre ? "Semestre " + res.semestre : "—");
+    pintarPlanoAdmin(res.puertas);
+    ajustarPlanoAdmin();
+  }).catch(function (e) {
+    setText("semestre-plano", "No se pudo cargar el plano.");
+    sesionCaida(e);
+  });
+}
+
+/** Normaliza entradas como "a12", "A012" o " c5 " a "A12" / "C5". */
+function canonCasillero(valor) {
+  var m = String(valor || "").trim().toUpperCase().match(/^([AC])0*(\d{1,2})$/);
+  return m ? m[1] + Number(m[2]) : "";
+}
+
+function seleccionarCasillero(num) {
+  var canon = canonCasillero(num);
+  var panel = document.getElementById("ficha-casillero");
+  if (!canon) {
+    casilleroSeleccionado = "";
+    document.querySelectorAll("#admin-stage .cas-cell.selected").forEach(function (c) { c.classList.remove("selected"); });
+    panel.innerHTML = String(num || "").trim()
+      ? '<p class="cas-ficha-error">Formato no válido. Usa A1–A36 o C1–C32 (por ejemplo A12 o C5).</p>'
+      : '<p class="cas-ficha-vacio">Selecciona un casillero en el plano o escribe su número.</p>';
+    return;
+  }
+  var celda = document.querySelector('#admin-stage .cas-cell[data-num="' + canon + '"]');
+  if (!celda) {
+    casilleroSeleccionado = "";
+    document.querySelectorAll("#admin-stage .cas-cell.selected").forEach(function (c) { c.classList.remove("selected"); });
+    panel.innerHTML = '<p class="cas-ficha-error">El casillero ' + esc(canon) + ' no existe en el inventario.</p>';
+    return;
+  }
+  casilleroSeleccionado = canon;
+  document.querySelectorAll("#admin-stage .cas-cell.selected").forEach(function (c) { c.classList.remove("selected"); });
+  celda.classList.add("selected");
+  document.getElementById("buscar-casillero").value = canon;
+  cargarFicha(canon);
+}
+
+function cargarFicha(num) {
+  var panel = document.getElementById("ficha-casillero");
+  var seq = ++fichaSeq;
+  panel.innerHTML = "";
+  var espera = document.createElement("p");
+  espera.className = "cas-ficha-cargando";
+  espera.textContent = "Consultando casillero " + num + "…";
+  panel.appendChild(espera);
+
+  api({ accion: "admin", op: "fichacasillero", tok: TOKEN, numero: num })
+    .then(function (r) {
+      if (seq !== fichaSeq) return;
+      panel.innerHTML = "";
+      if (!r || !r.ok) {
+        var err = document.createElement("p");
+        err.className = "cas-ficha-error";
+        err.textContent = (r && r.error) || "No se pudo consultar el casillero.";
+        panel.appendChild(err);
+        sesionCaida(r && r.error);
+        return;
+      }
+      renderFicha(panel, r.data);
+    })
+    .catch(function (e) {
+      if (seq !== fichaSeq) return;
+      panel.innerHTML = "";
+      var err = document.createElement("p");
+      err.className = "cas-ficha-error";
+      err.textContent = errMsg(e, "Error de conexión.");
+      panel.appendChild(err);
+      sesionCaida(e);
+    });
+}
+
+function fichaSeccion(titulo, abierto) {
+  var d = document.createElement("details");
+  d.className = "cas-ficha-seccion";
+  if (abierto) d.open = true;
+  var s = document.createElement("summary");
+  s.textContent = titulo;
+  d.appendChild(s);
+  return d;
+}
+
+function renderFicha(panel, d) {
+  var inv = d.inventario || {};
+  var regs = d.registros || [];
+  var r = regs[0] || null;
+  var badgeClass = {
+    "Ocupado": "b-activo", "En Observación": "b-obs", "Disponible": "b-liberado"
+  }[inv.estado] || "b-liberado";
+
+  // Encabezado: número, serie/tarifa y estado del inventario
+  var head = document.createElement("div");
+  head.className = "cas-ficha-head";
+  var izq = document.createElement("div");
+  var numEl = document.createElement("div");
+  numEl.className = "cas-ficha-num"; numEl.textContent = d.numero;
+  var tipoEl = document.createElement("div");
+  tipoEl.className = "cas-ficha-tipo";
+  tipoEl.textContent = d.serie + " · S/ " + d.tarifa + (d.semestre ? " · " + d.semestre : "");
+  izq.appendChild(numEl); izq.appendChild(tipoEl);
+  var badge = document.createElement("span");
+  badge.className = "badge " + badgeClass;
+  badge.textContent = inv.estado || "Sin inventario";
+  head.appendChild(izq); head.appendChild(badge);
+  panel.appendChild(head);
+
+  // Alerta si hay varios registros vigentes en el mismo casillero
+  var vigentes = regs.filter(function (x) { return x.estado === "Activo" || x.estado === "En Observación"; });
+  if (vigentes.length > 1) {
+    var alerta = document.createElement("div");
+    alerta.className = "cas-ficha-alerta";
+    alerta.textContent = "Este casillero tiene " + vigentes.length + " registros vigentes. Revisa la lista de registros y el reporte de conflictos.";
+    panel.appendChild(alerta);
+  }
+
+  // Datos registrados (el más vigente)
+  var caja = cajaDetalle("Datos registrados");
+  if (r) {
+    kvDetalle(caja, "Código", r.codigo);
+    kvDetalle(caja, "Nombre", r.nombre);
+    kvDetalle(caja, "Ciclo", r.ciclo || "—");
+    kvDetalle(caja, "Correo", r.correo || "—");
+    kvDetalle(caja, "Celular", r.telefono || "—");
+    kvDetalle(caja, "Semestre", r.semestre || "—");
+    kvDetalle(caja, "Inicio", r.inicio || "—");
+    kvDetalle(caja, "Vence", r.vencimiento || "—");
+    kvDetalle(caja, "Renovaciones", String(r.renovaciones || 0));
+    kvDetalle(caja, "Estado", r.estado || "—");
+  } else {
+    var vacio = document.createElement("p");
+    vacio.className = "cas-ficha-vacio";
+    vacio.style.padding = "10px 0";
+    vacio.textContent = "Sin registros en el semestre activo.";
+    caja.appendChild(vacio);
+  }
+  // Cuerpo: datos registrados + voucher, en dos columnas
+  var cuerpo = document.createElement("div");
+  cuerpo.className = "cas-ficha-cuerpo";
+  cuerpo.appendChild(caja);
+
+  // Acciones contextuales (mismas que en la tabla / modal de detalle)
+  var acciones = document.createElement("div");
+  acciones.className = "cas-ficha-acciones";
+  if (r && r.estado === "En Observación") {
+    acciones.appendChild(crearBtn("Aprobar", "btn btn-sm btn-verde-2", function () { aprobar(r.codigo); }));
+    acciones.appendChild(crearBtnRechazar(r));
+  } else if (r && r.estado !== "Rechazado" && r.estado !== "Liberado") {
+    acciones.appendChild(crearBtn("Liberar", "btn btn-sm btn-rojo", function () { liberar(r.codigo); }));
+  }
+  if (inv.estado === "Disponible") {
+    acciones.appendChild(createBtnSimple("Reservar", "btn btn-sm btn-verde", function () { abrirReserva(d.numero); }));
+  }
+  if (r) {
+    acciones.appendChild(createBtnSimple("Detalle", "btn btn-sm btn-azul", function () { verDetalle(r); }));
+  }
+  if (acciones.children.length) caja.appendChild(acciones);
+
+  // Voucher del registro vigente
+  if (r) {
+    var secVou = fichaSeccion("Voucher de pago", true);
+    if (r.voucher) secVou.appendChild(vistaVoucher(r));
+    else {
+      var ph = document.createElement("p");
+      ph.className = "voucher-ph";
+      ph.textContent = "Pago físico en persona (sin voucher digital).";
+      secVou.appendChild(ph);
+    }
+    cuerpo.appendChild(secVou);
+  }
+  panel.appendChild(cuerpo);
+
+  var extra = document.createElement("div");
+  extra.className = "cas-ficha-extra";
+
+  // Otros registros del mismo casillero en este semestre
+  if (regs.length > 1) {
+    var secReg = fichaSeccion("Otros registros (" + regs.length + ")");
+    var ulR = document.createElement("ul"); ulR.className = "cas-ficha-lista";
+    regs.slice(0, 10).forEach(function (x) {
+      var li = document.createElement("li");
+      var b = document.createElement("b");
+      b.textContent = x.codigo + " · " + x.nombre;
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(" — " + x.estado + (x.semestre ? " (" + x.semestre + ")" : "")));
+      ulR.appendChild(li);
+    });
+    secReg.appendChild(ulR);
+    extra.appendChild(secReg);
+  }
+
+  // Bitácora del casillero
+  if ((d.historial || []).length) {
+    var secHis = fichaSeccion("Últimos eventos");
+    var ulH = document.createElement("ul"); ulH.className = "cas-ficha-lista";
+    d.historial.forEach(function (h) {
+      var li = document.createElement("li");
+      var b = document.createElement("b");
+      b.textContent = h.tipo + (h.fecha ? " · " + h.fecha : "");
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(" — " + h.detalle));
+      ulH.appendChild(li);
+    });
+    secHis.appendChild(ulH);
+    extra.appendChild(secHis);
+  }
+
+  // Semestres anteriores
+  if ((d.archivo || []).length) {
+    var secArc = fichaSeccion("Semestres anteriores");
+    var ulA = document.createElement("ul"); ulA.className = "cas-ficha-lista";
+    d.archivo.forEach(function (a) {
+      var li = document.createElement("li");
+      var b = document.createElement("b");
+      b.textContent = a.semestre || "—";
+      li.appendChild(b);
+      li.appendChild(document.createTextNode(" · " + a.codigo + " " + a.nombre + " (" + a.estado + ")"));
+      ulA.appendChild(li);
+    });
+    secArc.appendChild(ulA);
+    extra.appendChild(secArc);
+  }
+  if (extra.children.length) panel.appendChild(extra);
+}
+
+document.getElementById("admin-stage").addEventListener("click", function (ev) {
+  var celda = ev.target.closest(".cas-cell");
+  if (celda) seleccionarCasillero(celda.dataset.num);
+});
+document.getElementById("admin-stage").addEventListener("keydown", function (ev) {
+  if (ev.key !== "Enter" && ev.key !== " ") return;
+  var celda = ev.target.closest(".cas-cell");
+  if (celda) { ev.preventDefault(); seleccionarCasillero(celda.dataset.num); }
+});
+window.addEventListener("resize", ajustarPlanoAdmin);
+construirPlanoAdmin();
+
+function irACasillero() {
+  var valor = document.getElementById("buscar-casillero").value;
+  if (!valor.trim()) return;
+  seleccionarCasillero(valor);
+  if (casilleroSeleccionado) {
+    document.getElementById("ficha-casillero").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+document.getElementById("btn-ir-casillero").addEventListener("click", irACasillero);
+document.getElementById("buscar-casillero").addEventListener("keydown", function (ev) {
+  if (ev.key === "Enter") { ev.preventDefault(); irACasillero(); }
+});
 
 /* ════════════════════════════════════════════════════════════
    TABLA — construir fila
@@ -417,7 +753,7 @@ function aprobar(codigo) {
   api({ accion: "admin", op: "aprobar", tok: TOKEN, codigo: codigo })
     .then(function (r) {
       if (!r.ok) { alert(r.error || "No se pudo aprobar."); return; }
-      cargarResumen(); cargarLista();
+      despuesDeCambio();
     })
     .catch(function (e) { alert(errMsg(e, "Error.")); sesionCaida(e); });
 }
@@ -426,7 +762,7 @@ function liberar(codigo) {
   api({ accion: "admin", op: "liberar", tok: TOKEN, codigo: codigo })
     .then(function (r) {
       if (!r.ok) { alert(r.error || "No se pudo liberar."); return; }
-      cargarResumen(); cargarLista();
+      despuesDeCambio();
     })
     .catch(function (e) { alert(errMsg(e, "Error.")); sesionCaida(e); });
 }
@@ -435,7 +771,7 @@ function rechazar(codigo, motivo) {
   api({ accion: "admin", op: "rechazar", tok: TOKEN, codigo: codigo, motivo: motivo })
     .then(function (r) {
       if (!r.ok) { alert(r.error || "No se pudo rechazar."); return; }
-      cargarResumen(); cargarLista();
+      despuesDeCambio();
     })
     .catch(function (e) { alert(errMsg(e, "Error.")); sesionCaida(e); });
 }
@@ -446,9 +782,14 @@ function archivarSemestre() {
     .then(function (r) {
       if (!r.ok) { alert(r.error || "No se pudo archivar."); return; }
       alert(r.detalle || "Semestre archivado.");
-      cargarResumen(); cargarLista();
+      despuesDeCambio();
     })
     .catch(function (e) { alert(errMsg(e, "Error.")); sesionCaida(e); });
+}
+
+function despuesDeCambio() {
+  cargarResumen(); cargarLista(); cargarPlano();
+  if (casilleroSeleccionado) cargarFicha(casilleroSeleccionado);
 }
 
 function sesionCaida(e) {
@@ -558,6 +899,10 @@ if (btnCambiarClave) btnCambiarClave.addEventListener("click", abrirClave);
 var formClave = document.getElementById("form-clave");
 if (formClave) formClave.addEventListener("submit", enviarCambioClave);
 
+/* Conflictos */
+var btnConflictos = document.getElementById("btn-conflictos");
+if (btnConflictos) btnConflictos.addEventListener("click", cargarConflictos);
+
 function reportarConfig(texto) {
   document.getElementById("cfg-reporte").textContent = texto || "";
 }
@@ -568,6 +913,24 @@ function mostrarAvisoReservas(activo) {
   aviso.textContent = "Las reservas y renovaciones del portal están deshabilitadas. Actívalas desde Configuración."
 }
 
+
+
+/* ════════════════════════════════════════════════════════════
+   CONFLICTOS
+════════════════════════════════════════════════════════════ */
+function cargarConflictos() {
+  var box = document.getElementById("conflictos-reporte");
+  if (box) box.textContent = "Revisando conflictos…";
+  api({ accion: "admin", op: "conflictos", tok: TOKEN })
+    .then(function (r) {
+      if (!box) return;
+      var lista = (r && r.data && r.data.conflictos) || [];
+      if (!lista.length) { box.innerHTML = '<span class="ok">No se detectaron conflictos entre REGISTRO e inventario.</span>'; return; }
+      box.innerHTML = '<span class="bad">Se detectaron ' + lista.length + ' conflicto(s):</span>\n- ' +
+        lista.map(function (c) { return esc(c.detalle); }).join("\n- ");
+    })
+    .catch(function (e) { if (box) box.textContent = errMsg(e, "No se pudo revisar conflictos."); sesionCaida(e); });
+}
 
 /* ════════════════════════════════════════════════════════════
    CAMBIAR CONTRASEÑA
@@ -683,9 +1046,9 @@ document.getElementById("btn-archivar").addEventListener("click", archivarSemest
 /* ════════════════════════════════════════════════════════════
    MODAL NUEVA RESERVA — abrir / cerrar
 ════════════════════════════════════════════════════════════ */
-document.getElementById("btn-nuevo").addEventListener("click", abrirReserva);
+document.getElementById("btn-nuevo").addEventListener("click", function () { abrirReserva(); });
 
-function abrirReserva() {
+function abrirReserva(numeroInicial) {
   document.getElementById("reserva-error").textContent = "";
   document.getElementById("form-reserva").reset();
   voucherB64 = ""; voucherNombre = "";
@@ -695,6 +1058,8 @@ function abrirReserva() {
 
   var sel = document.getElementById("r-casillero");
   sel.innerHTML = "<option value=''>Cargando casilleros…</option>";
+  var sugerido = canonCasillero(numeroInicial) ||
+    ((estadoPlano[casilleroSeleccionado] === "Disponible") ? casilleroSeleccionado : "");
 
   document.getElementById("modal-reserva").classList.add("abierto");
 
@@ -710,6 +1075,7 @@ function abrirReserva() {
       o.value = p.n; o.textContent = p.n;
       sel.appendChild(o);
     });
+    if (sugerido) sel.value = sugerido;
   }).catch(function () {
     sel.innerHTML = "<option value=''>Error al cargar casilleros</option>";
   });
@@ -876,8 +1242,7 @@ document.getElementById("form-reserva").addEventListener("submit", function (ev)
       btn.disabled = false;
       if (!r.ok) { err.textContent = r.error || "Error al registrar."; return; }
       cerrarReserva();
-      cargarResumen();
-      cargarLista();
+      despuesDeCambio();
     })
     .catch(function (e) {
       btn.disabled = false;
