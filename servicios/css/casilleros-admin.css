@@ -219,6 +219,86 @@
   ::-webkit-scrollbar { height: 7px; width: 7px; }
   ::-webkit-scrollbar-thumb { background: var(--borde); border-radius: 8px; }
 
+  /* ── CAMPOS ── */
+  .campo { margin-bottom: 11px; }
+  .campo label { display: block; font-size: .78rem; font-weight: 600; margin-bottom: 3px; }
+  .campo input, .campo select, .campo textarea {
+    width: 100%; padding: 8px 10px;
+    border: 1px solid var(--borde); border-radius: 8px; font-size: .88rem;
+    font-family: inherit;
+  }
+  .campo textarea { resize: vertical; min-height: 64px; }
+  .campo input:focus, .campo select:focus, .campo textarea:focus {
+    outline: 2px solid var(--verde); border-color: transparent;
+  }
+  .campo.fila2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* ── UPLOADER DE VOUCHER ── */
+  .upload-area {
+    border: 2px dashed var(--borde); border-radius: 10px;
+    padding: 16px; text-align: center; cursor: pointer;
+    transition: border-color .2s, background .2s;
+    position: relative;
+  }
+  .upload-area:hover, .upload-area.drag { border-color: var(--verde); background: #f0fdf4; }
+  .upload-area input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%;
+  }
+  .upload-area .upload-icon { font-size: 1.8rem; margin-bottom: 4px; }
+  .upload-area p { font-size: .8rem; color: var(--gris); margin: 0; }
+  .upload-area .upload-nombre { font-size: .82rem; font-weight: 600; color: var(--verde); margin-top: 6px; }
+  .preview-thumb {
+    width: 100%; max-height: 200px; object-fit: contain;
+    border-radius: 8px; margin-top: 10px; display: none;
+  }
+  .preview-thumb.visible { display: block; }
+
+  /* ── TIPO PAGO TOGGLE ── */
+  .tipo-pago { display: flex; gap: 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--borde); margin-bottom: 12px; }
+  .tipo-pago button {
+    flex: 1; border: 0; padding: 9px 8px; cursor: pointer;
+    font-size: .82rem; font-weight: 700; background: #fff; color: var(--gris);
+    transition: background .15s, color .15s;
+  }
+  .tipo-pago button.activo { background: var(--verde); color: #fff; }
+
+  /* ── LIGHTBOX / VISOR DE VOUCHER ── */
+  #lightbox {
+    position: fixed; inset: 0; background: rgba(0,0,0,.88);
+    display: none; align-items: center; justify-content: center;
+    z-index: 60; flex-direction: column; gap: 14px; padding: 20px;
+  }
+  #lightbox.abierto { display: flex; }
+  #lightbox img {
+    max-width: 100%; max-height: 80vh;
+    border-radius: 8px; box-shadow: 0 8px 40px rgba(0,0,0,.5);
+    object-fit: contain;
+  }
+  #lightbox .lb-toolbar {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center;
+  }
+  #lightbox .lb-toolbar a, #lightbox .lb-toolbar button {
+    background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25);
+    color: #fff; border-radius: 8px; padding: 7px 16px;
+    font-size: .83rem; font-weight: 600; cursor: pointer; text-decoration: none;
+    transition: background .15s;
+  }
+  #lightbox .lb-toolbar a:hover, #lightbox .lb-toolbar button:hover {
+    background: rgba(255,255,255,.28);
+  }
+  #lightbox .lb-nombre { color: rgba(255,255,255,.7); font-size: .8rem; }
+
+  /* ── ERROR INLINE ── */
+  .err-msg { color: var(--rojo); font-size: .8rem; margin-top: 8px; min-height: 1.2em; }
+
+  /* ── UTILIDADES ── */
+  .oculto { display: none !important; }
+  .mt-4 { margin-top: 4px; }
+  .separador { border: 0; border-top: 1px solid var(--borde); margin: 12px 0; }
+
+  ::-webkit-scrollbar { height: 7px; width: 7px; }
+  ::-webkit-scrollbar-thumb { background: var(--borde); border-radius: 8px; }
+
   /* ── LOGIN ── */
   .login-box {
     max-width: 360px; margin: 60px auto; background: #fff;

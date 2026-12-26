@@ -41,16 +41,21 @@
      LOGIN
 ══════════════════════════════════════════ -->
 <main id="vista-login">
-  <div class="login-box">
-    <h3>Acceso del gestor</h3>
-    <form id="form-login">
-      <div class="campo">
-        <label>Contraseña única</label>
-        <input type="password" id="clave" autocomplete="current-password" required>
-      </div>
-      <div id="login-error" class="err-msg"></div>
-      <button class="btn btn-verde" style="width:100%;margin-top:8px">Ingresar</button>
-    </form>
+  <div class="login-shell">
+    <div class="login-box">
+      <p class="login-kicker">Portal Biología</p>
+      <h3>Iniciar sesión</h3>
+      <p class="login-sub">Acceso para el gestor de casilleros. Solo personal autorizado.</p>
+      <form id="form-login">
+        <div class="campo">
+          <label for="clave">Contraseña</label>
+          <input type="password" id="clave" autocomplete="current-password" placeholder="Ingresa tu contraseña" required>
+        </div>
+        <div id="login-error" class="err-msg"></div>
+        <button class="btn btn-verde" style="width:100%;margin-top:8px">Entrar</button>
+      </form>
+      <p class="login-note">Este panel se gestiona en GitHub Pages y se conecta a la API de casilleros (sin HTML en Apps Script).</p>
+    </div>
   </div>
 </main>
 
