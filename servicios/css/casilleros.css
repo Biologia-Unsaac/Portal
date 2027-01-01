@@ -718,6 +718,42 @@
   }
 }
 
+/* Aviso de ventana de renovación (la configura el gestor desde el panel) */
+.cas-aviso-renovacion {
+  margin: 10px 0 4px;
+  padding: 10px 13px;
+  font-size: .84rem;
+  line-height: 1.5;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+.cas-aviso-renovacion.activa {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #78350f;
+}
+.cas-aviso-renovacion.cerrada {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+/* Aviso de navegadores compatibles (público y gestor) */
+.cas-browser-aviso {
+  margin-top: 14px;
+  font-size: .78rem;
+  line-height: 1.5;
+  color: #64748b;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.cas-header .cas-browser-aviso { max-width: 560px; margin-left: auto; margin-right: auto; }
+.login-box .cas-browser-aviso { margin-top: 14px; text-align: left; }
+
 /* Evita el resaltado azul/telefónico al tocar puertas y textos de UI */
 .cas-cell,
 .cas-tag,

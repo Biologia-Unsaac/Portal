@@ -6,7 +6,7 @@
 <title>Casilleros - C.F. Biología UNSAAC</title>
 <link rel="icon" type="image/x-icon" href="../favicon.ico">
 <link rel="stylesheet" href="../css/style.css">
-<link rel="stylesheet" href="css/casilleros.css?v=20260913">
+<link rel="stylesheet" href="css/casilleros.css?v=20270101a">
 <link rel="stylesheet" href="../css/temas.css">
 <script src="../js/temas.js"></script>
 <link rel="preconnect" href="https://script.google.com">
@@ -55,6 +55,7 @@
             <span class="cas-label">SERVICIO DE CASILLEROS</span>
             <h2>Reserva de Casilleros</h2>
             <p>Elige tu casillero en el plano, sube tu voucher de pago y queda <strong>en revisión</strong> hasta que el gestor valide tu pago.</p>
+            <p class="cas-browser-aviso">Para subir tu voucher usa un navegador moderno como <strong>Zen</strong>, <strong>Firefox</strong> o <strong>Chrome</strong>. Safari puede presentar errores al adjuntar archivos.</p>
         </div>
 
         <!-- INTERRUPTOR DE ACCIÓN -->
@@ -69,12 +70,13 @@
 
             <div class="cas-plano">
                 <div class="cas-leyenda">
-                    <span class="cas-ley celeste"></span> Melamina (serie C) — S/ 20
-                    <span class="cas-ley azul"></span> Metal (serie A) — S/ 15
+                    <span class="cas-ley celeste"></span> Melamina (serie C) — S/ <span id="tarifa-melamina">20</span>
+                    <span class="cas-ley azul"></span> Metal (serie A) — S/ <span id="tarifa-metal">15</span>
                     <span class="cas-ley observado"></span> En revisión
                     <span class="cas-ley ocupado"></span> Ocupada
                 </div>
                 <p id="semestre-cr" class="cas-semestre">—</p>
+                <p id="aviso-renovacion" class="cas-aviso-renovacion oculto" aria-live="polite"></p>
                 <div class="cas-stage-wrap">
                     <div class="cas-stage" id="stage"></div>
                 </div>
@@ -98,8 +100,8 @@
 
             <div class="cas-pago">
                 <strong>Apoyo de pago</strong>
-                <span>Melamina (celeste): S/ 20</span>
-                <span>Metal (azul): S/ 15</span>
+                <span>Melamina (celeste): S/ <span id="tarifa-melamina-pago">20</span></span>
+                <span>Metal (azul): S/ <span id="tarifa-metal-pago">15</span></span>
                 <span>Titular: Emerson Alexander Quispe Zea</span>
                 <span>Yape: 925535748</span>
                 <span>Cuenta BCP: 28516648723057</span>
@@ -112,6 +114,7 @@
             <div class="cas-panel-ficha">
                 <h3>Renovar casillero</h3>
                 <p>Al empezar un nuevo semestre, renueva para conservar tu casillero. Sube el voucher de tu renovación; quedará en revisión hasta que el gestor la apruebe.</p>
+                <p id="aviso-renovar" class="cas-aviso-renovacion oculto" aria-live="polite"></p>
 
                 <form id="form-renovar" class="cas-form">
                     <label class="cas-field">
@@ -261,6 +264,6 @@
         </div>
     </div>
 
-    <script src="js/casilleros.js?v=20260915v7"></script>
+    <script src="js/casilleros.js?v=20270101a"></script>
 </body>
 </html>

@@ -499,3 +499,116 @@
     .cas-admin-stage-wrap .cas-stage { gap: 18px; }
     .cas-ficha-cuerpo { grid-template-columns: 1fr; }
   }
+
+  /* ── GESTIÓN DE SEMESTRE ── */
+  .periodo-card {
+    background: #fff; border: 1px solid var(--borde); border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  .periodo-head {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 12px; flex-wrap: wrap;
+  }
+  .periodo-titulo { font-size: 1.15rem; color: var(--texto); margin: 4px 0 2px; }
+  .periodo-sub { font-size: .82rem; color: var(--gris); }
+  .periodo-aviso {
+    background: #fef9c3; color: #854d0e; border: 1px solid #fde68a;
+    border-radius: 8px; padding: 9px 12px; font-size: .82rem;
+    margin: 12px 0 0;
+  }
+  .periodo-aviso.vencido {
+    background: var(--rojo-claro); color: var(--rojo); border-color: #fecaca;
+  }
+  .periodo-datos {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px; margin: 14px 0;
+  }
+  .periodo-datos > div {
+    background: #f8fafc; border: 1px solid var(--borde); border-radius: 8px;
+    padding: 8px 10px; text-align: center;
+  }
+  .periodo-datos b { display: block; font-size: 1.1rem; color: var(--texto); }
+  .periodo-datos span { font-size: .72rem; color: var(--gris); }
+  .periodo-ventana {
+    background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155;
+    border-radius: 8px; padding: 9px 12px; font-size: .8rem; line-height: 1.5;
+    margin-bottom: 12px;
+  }
+  .periodo-ventana.en-curso {
+    background: #fffbeb; border-color: #fcd34d; color: #78350f;
+  }
+  .periodo-ventana-preview, .periodo-ventana-preview + .campo {
+    font-size: .78rem; color: #475569;
+  }
+  .periodo-ventana-preview {
+    background: #f8fafc; border: 1px dashed var(--borde); border-radius: 8px;
+    padding: 7px 10px; margin: 8px 0 12px;
+  }
+  .est-resumen {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+    margin-bottom: 14px;
+  }
+  .est-resumen > div {
+    background: #f8fafc; border: 1px solid var(--borde); border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .est-resumen b { display: block; font-size: .98rem; color: var(--texto); }
+  .est-resumen span { font-size: .7rem; color: var(--gris); }
+  .est-bloque { margin-top: 14px; }
+  .est-bloque h4 { font-size: .85rem; color: var(--texto); margin: 0 0 6px; }
+  .est-bloque table { width: 100%; font-size: .76rem; }
+  .est-bloque td, .est-bloque th { padding: 5px 8px; }
+  .est-vacio { font-size: .78rem; color: var(--gris); margin: 0; }
+  @media (max-width: 640px) {
+    .est-resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .periodo-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .periodo-form {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    background: #f8fafc; border: 1px solid var(--borde); border-radius: 10px;
+    padding: 10px 12px; margin-top: 12px; font-size: .82rem;
+  }
+  .periodo-form label { display: inline-flex; align-items: center; gap: 6px; }
+  .periodo-form input[type="date"] {
+    border: 1px solid var(--borde); border-radius: 6px; padding: 5px 8px;
+    font: inherit; color: var(--texto); background: #fff;
+  }
+  .periodo-check { color: #475569; }
+  .periodo-tarifas {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+    margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde);
+    font-size: .8rem; color: #475569;
+  }
+  .periodo-tarifas label { display: inline-flex; align-items: center; gap: 5px; }
+  .periodo-tarifas input {
+    border: 1px solid var(--borde); border-radius: 6px; padding: 4px 6px;
+    font: inherit; color: var(--texto); background: #fff;
+  }
+  .periodo-msg { font-size: .78rem; color: var(--verde); }
+  .periodo-historial {
+    margin-top: 12px; border-top: 1px solid var(--borde); padding-top: 10px;
+  }
+  .periodo-historial > summary {
+    cursor: pointer; font-size: .8rem; font-weight: 700; color: #475569;
+  }
+  #per-historial { margin-top: 8px; font-size: .78rem; color: #475569; }
+  #per-historial table { width: 100%; font-size: .78rem; }
+  #per-historial td, #per-historial th { padding: 5px 8px; }
+  .cierre-lead { font-size: .82rem; color: var(--gris); margin-bottom: 14px; }
+  .cierre-pasos { display: flex; flex-direction: column; gap: 14px; }
+  .cierre-paso {
+    background: #f8fafc; border: 1px solid var(--borde); border-radius: 10px;
+    padding: 12px 14px; font-size: .83rem;
+  }
+  .cierre-paso > b { display: block; margin-bottom: 6px; color: var(--texto); }
+  .cierre-paso p { margin: 4px 0 8px; color: #475569; }
+  .cierre-paso .campo { margin-top: 8px; }
+  .cierre-paso .modal-footer { margin-top: 10px; }
+  #cierre-previa { white-space: pre-line; line-height: 1.6; color: #475569; }
+  #btn-cierre-ejecutar:disabled { opacity: .45; cursor: not-allowed; }
+
+  @media (max-width: 640px) {
+    .periodo-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .periodo-card { padding: 14px; }
+  }

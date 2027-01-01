@@ -6,8 +6,8 @@
 <title>Gestor de Casilleros · Biología UNSAAC</title>
 <link rel="icon" type="image/x-icon" href="../favicon.ico">
 <link rel="stylesheet" href="../css/style.css">
-<link rel="stylesheet" href="css/casilleros.css?v=20260913">
-<link rel="stylesheet" href="css/casilleros-admin.css?v=20261226e">
+<link rel="stylesheet" href="css/casilleros.css?v=20270101a">
+<link rel="stylesheet" href="css/casilleros-admin.css?v=20270101a">
 <script>
     window.CASILLEROS_URL = "https://script.google.com/macros/s/AKfycbyXvPUBKZwZpWFwHyMY94TWCuX-cpJpCAtQTKyBTy4rgvjbZVXI6b02UySSpjtT2--0/exec";
 </script>
@@ -59,6 +59,7 @@
         <div id="login-error" class="err-msg"></div>
         <button class="btn btn-verde btn-login">Entrar</button>
       </form>
+      <p class="cas-browser-aviso">Usa un navegador moderno (Zen, Firefox, Chrome, Edge). Safari puede fallar al adjuntar vouchers.</p>
     </div>
   </div>
 </main>
@@ -89,7 +90,63 @@
     <div class="stat dinero"><b id="s-cobrado">S/ –</b><span>Cobrado (estimado)</span></div>
     <div class="stat"><b id="s-pendiente">S/ –</b><span>Pendiente (revisión)</span></div>
   </div>
-  <p class="stats-nota">Recaudación estimada por tarifa: metal (A) S/ 15, melamina (C) S/ 20. No reemplaza el registro contable.</p>
+  <p class="stats-nota" id="stats-nota">Recaudación estimada por tarifa: metal (A) S/ 15, melamina (C) S/ 20. No reemplaza el registro contable.</p>
+
+  <!-- ══════════════════════════════════════════
+       GESTIÓN DE SEMESTRE (vigencia, vencidos, cierre)
+  ══════════════════════════════════════════ -->
+  <section class="periodo-card" id="periodo-card">
+    <div class="periodo-head">
+      <div>
+        <span class="cas-label">GESTIÓN DE SEMESTRE</span>
+        <h3 class="periodo-titulo" id="per-titulo">Semestre activo: —</h3>
+        <p class="periodo-sub" id="per-sub">Cargando…</p>
+      </div>
+      <span class="badge" id="per-badge">—</span>
+    </div>
+
+    <div class="periodo-aviso oculto" id="per-aviso" role="status"></div>
+
+    <div class="periodo-datos">
+      <div><b id="per-dias">—</b><span>Días restantes</span></div>
+      <div><b id="per-vencen7">—</b><span>Vencen ≤ 7 días</span></div>
+      <div><b id="per-activos">—</b><span>Activos</span></div>
+      <div><b id="per-revision">—</b><span>En revisión</span></div>
+    </div>
+
+    <div class="periodo-ventana oculto" id="per-ventana"></div>
+
+    <div class="periodo-acciones" id="per-acciones-activo">
+      <button type="button" class="btn btn-azul" id="btn-per-configurar">Configurar semestre…</button>
+      <button type="button" class="btn btn-gris" id="btn-per-extender">Extender vigencia</button>
+      <button type="button" class="btn btn-gris" id="btn-per-vencidos">Marcar vencidos</button>
+      <button type="button" class="btn btn-rojo" id="btn-per-cerrar">Cerrar semestre…</button>
+    </div>
+    <div class="periodo-acciones oculto" id="per-acciones-vacio">
+      <button type="button" class="btn btn-verde" id="btn-per-abrir">Activar período…</button>
+    </div>
+
+    <div class="periodo-form oculto" id="per-form-extender">
+      <label>Nueva fecha fin <input type="date" id="per-nueva-fin"></label>
+      <label class="periodo-check"><input type="checkbox" id="per-recalcular" checked> Recalcular vencimiento de los registros Activos</label>
+      <button type="button" class="btn btn-verde" id="btn-per-extender-aplicar">Aplicar extensión</button>
+      <button type="button" class="btn btn-gris" id="btn-per-extender-cancelar">Cancelar</button>
+      <span class="periodo-msg" id="per-extender-msg"></span>
+    </div>
+
+    <div class="periodo-tarifas">
+      <span>Tarifas del período:</span>
+      <label>Metal (A) S/ <input type="number" id="per-tarifa-a" min="1" step="0.5" style="width:74px"></label>
+      <label>Melamina (C) S/ <input type="number" id="per-tarifa-c" min="1" step="0.5" style="width:74px"></label>
+      <button type="button" class="btn btn-gris btn-sm" id="btn-per-tarifas">Guardar tarifas</button>
+      <span class="periodo-msg" id="per-tarifas-msg"></span>
+    </div>
+
+    <details class="periodo-historial">
+      <summary>Historial de períodos</summary>
+      <div id="per-historial"></div>
+    </details>
+  </section>
 
   <!-- ══════════════════════════════════════════
        VISTA DEL CASILLERO (mismo plano que casilleros.html)
@@ -110,8 +167,8 @@
     <div class="cas-admin-plano-layout">
       <div class="cas-plano cas-plano-admin">
         <div class="cas-leyenda">
-          <span class="cas-ley celeste"></span> Melamina (C) — S/ 20
-          <span class="cas-ley azul"></span> Metal (A) — S/ 15
+          <span class="cas-ley celeste"></span> Melamina (C) — S/ <span id="ley-c">20</span>
+          <span class="cas-ley azul"></span> Metal (A) — S/ <span id="ley-a">15</span>
           <span class="cas-ley observado"></span> En revisión
           <span class="cas-ley ocupado"></span> Ocupado
         </div>
@@ -147,7 +204,9 @@
         <button class="btn btn-azul" id="btn-config">Configuración</button>
         <button class="btn btn-gris" id="btn-cambiar-clave">Cambiar contraseña</button>
         <button class="btn btn-gris" id="btn-conflictos">Ver conflictos</button>
-        <button class="btn btn-rojo" id="btn-archivar" title="Cierra el semestre, archiva los registros y libera los casilleros">Archivar semestre</button>
+        <button class="btn btn-gris" id="btn-estadisticas">Estadísticas</button>
+        <button class="btn btn-gris" id="btn-csv-recaudacion">CSV de recaudación</button>
+        <button class="btn btn-gris" id="btn-csv-respaldo">CSV de respaldo</button>
       </div>
       <div id="conflictos-reporte" class="conflictos-reporte"></div>
     </div>
@@ -355,6 +414,116 @@
   </div>
 </div>
 
-<script src="js/casilleros-admin.js?v=20261226e"></script>
+<!-- ══════════════════════════════════════════
+     MODAL: CIERRE ASISTIDO DE SEMESTRE
+══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-cierre">
+  <div class="modal" style="width:min(640px,100%)">
+    <h2>Cerrar semestre</h2>
+    <p class="cierre-lead" id="cierre-lead">Revisa la información, guarda el respaldo y confirma con el código del semestre.</p>
+    <div class="cierre-pasos">
+      <div class="cierre-paso">
+        <b>1 · Vista previa</b>
+        <div id="cierre-previa">Cargando…</div>
+      </div>
+      <div class="cierre-paso">
+        <b>2 · Respaldo (recomendado)</b>
+        <p>Descarga una copia de REGISTRO e HISTORIAL antes de archivar.</p>
+        <button type="button" class="btn btn-azul btn-sm" id="btn-cierre-csv">Descargar respaldo CSV</button>
+        <span class="periodo-msg" id="cierre-csv-msg"></span>
+      </div>
+      <div class="cierre-paso">
+        <b>3 · Confirmación</b>
+        <p id="cierre-efectos">Se marcarán los vencidos, se archivarán los registros, se liberarán los casilleros y el portal quedará pausado hasta activar el siguiente semestre. No se creará automáticamente el próximo período.</p>
+        <div class="campo">
+          <label for="cierre-confirmar">Escribe el código <strong id="cierre-codigo">—</strong> para confirmar</label>
+          <input type="text" id="cierre-confirmar" autocomplete="off" placeholder="Ej: 2026-II">
+        </div>
+        <div id="cierre-error" class="err-msg"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-gris" onclick="cerrarCierre()">Cancelar</button>
+          <button type="button" class="btn btn-rojo" id="btn-cierre-ejecutar" disabled>Cerrar semestre</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MODAL: ACTIVAR PERÍODO
+══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-periodo">
+  <div class="modal" style="width:min(560px,100%)">
+    <h2 id="modal-periodo-titulo">Activar período</h2>
+    <p class="cierre-lead" id="modal-periodo-lead">El portal permanece pausado hasta que actives un semestre. Los registros y casilleros continúan como quedaron tras el cierre.</p>
+    <form id="form-periodo">
+      <div class="campo fila2">
+        <div>
+          <label for="np-codigo">Código del período</label>
+          <input type="text" id="np-codigo" placeholder="2027-I, 2027-I-V…" required autocomplete="off">
+        </div>
+        <div>
+          <label for="np-tipo">Tipo</label>
+          <select id="np-tipo">
+            <option value="Lectivo">Lectivo</option>
+            <option value="Vacacional">Vacacional</option>
+          </select>
+        </div>
+      </div>
+      <div class="campo fila2">
+        <div>
+          <label for="np-inicio">Inicio</label>
+          <input type="date" id="np-inicio" required>
+        </div>
+        <div>
+          <label for="np-fin">Fin (hasta cuándo dura)</label>
+          <input type="date" id="np-fin" required>
+        </div>
+      </div>
+      <div class="campo fila2">
+        <div>
+          <label for="np-tarifa-a">Tarifa metal (A), S/</label>
+          <input type="number" id="np-tarifa-a" min="1" step="0.5" value="15" required>
+        </div>
+        <div>
+          <label for="np-tarifa-c">Tarifa melamina (C), S/</label>
+          <input type="number" id="np-tarifa-c" min="1" step="0.5" value="20" required>
+        </div>
+      </div>
+      <div class="campo">
+        <label for="np-dias">Días de prioridad para renovación (desde el inicio)</label>
+        <input type="number" id="np-dias" min="0" max="30" step="1" value="0">
+        <small>0 = sin ventana exclusiva. Con 1–2 días, solo renuevan quienes alquilaron el período anterior; al cerrar, los casilleros no renovados quedan libres para reservas nuevas.</small>
+      </div>
+      <p class="periodo-ventana-preview" id="np-ventana-preview"></p>
+      <div class="campo">
+        <label for="np-notas">Nota (opcional)</label>
+        <input type="text" id="np-notas" maxlength="200" autocomplete="off">
+      </div>
+      <div id="np-error" class="err-msg"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-gris" onclick="cerrarPeriodo()">Cancelar</button>
+        <button type="submit" class="btn btn-verde" id="btn-np-submit">Activar período</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     MODAL: ESTADÍSTICAS HISTÓRICAS
+══════════════════════════════════════════ -->
+<div class="modal-overlay" id="modal-estadisticas">
+  <div class="modal" style="width:min(860px,100%)">
+    <h2>Estadísticas de casilleros</h2>
+    <p class="cierre-lead">Datos históricos de REGISTRO y ARCHIVO: períodos, ciclos, material, posición física y primeros alquileres.</p>
+    <div id="estadisticas-cuerpo">Cargando…</div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-azul btn-sm" id="btn-estadisticas-csv">Descargar CSV</button>
+      <button type="button" class="btn btn-gris" onclick="cerrarEstadisticas()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/casilleros-admin.js?v=20270101a"></script>
 </body>
 </html>

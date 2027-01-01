@@ -586,18 +586,78 @@
 
   function aplicarEstado(data) {
     estadoPuertas = {};
-    reservasAbiertas = data.reservasHabilitadas !== false;
+    /* Compatibilidad con respuestas antiguas: 'reservasNuevasHabilitadas' la
+       envía el backend con ventana de renovación; si no viene, se usa la
+       bandera histórica 'reservasHabilitadas'. */
+    reservasAbiertas = data.reservasNuevasHabilitadas !== undefined
+      ? data.reservasNuevasHabilitadas !== false
+      : data.reservasHabilitadas !== false;
     data.puertas.forEach(function (p) { estadoPuertas[p.n] = p.estado; });
     document.getElementById("libres-num").textContent = data.libres;
     var sem = document.getElementById("semestre-cr");
     if (sem) {
       sem.textContent = data.semestre
-        ? "Semestre lectivo: " + data.semestre
+        ? (data.tipo === "Vacacional" ? "Período vacacional: " : "Semestre lectivo: ") + data.semestre
         : "Semestre no configurado";
     }
+    aplicarTarifas(data.tarifas);
+    aplicarAvisos(data);
     pintarEstado();
-    if (!reservasAbiertas)
-      mensaje("resp-reservar", "Las reservas están temporalmente deshabilitadas. Vuelve a intentar más tarde.", true);
+    if (!reservasAbiertas) {
+      mensaje("resp-reservar", data.motivoReservas || data.motivoPausa ||
+        "Las reservas y renovaciones están temporalmente deshabilitadas. Vuelve a intentar más tarde.", true);
+    } else {
+      /* Limpia el aviso de pausa anterior, pero conserva mensajes de éxito
+         (p.ej. "Casillero X en revisión...") que no son errores. */
+      var aviso = document.getElementById("resp-reservar");
+      if (aviso && aviso.classList.contains("err")) mensaje("resp-reservar", "", false);
+    }
+  }
+
+  /** Avisos de ventana de renovación (configurada por el gestor en el panel). */
+  function aplicarAvisos(data) {
+    var ven = data.ventana;
+    var el = document.getElementById("aviso-renovacion");
+    if (el) {
+      var texto = "";
+      var clase = "";
+      if (ven && ven.configurada) {
+        if (ven.activa) {
+          texto = "Ventana de renovación del " + ven.inicio + " al " + ven.fin +
+                  ": solo se atienden renovaciones de semestres anteriores. Las reservas nuevas abren el " +
+                  ven.aperturaReservas + ".";
+          clase = "activa";
+        } else if (ven.cerrada) {
+          texto = "La ventana de renovación cerró el " + ven.fin +
+                  ". Si no renovaste a tiempo, tu casillero anterior queda libre para cualquiera (reserva nueva).";
+          clase = "cerrada";
+        }
+      }
+      el.textContent = texto;
+      el.className = "cas-aviso-renovacion" + (texto ? " " + clase : " oculto");
+    }
+
+    var avRen = document.getElementById("aviso-renovar");
+    if (avRen) {
+      var mRen = data.renovacionesHabilitadas === false ? (data.motivoRenovaciones || "") : "";
+      avRen.textContent = mRen;
+      avRen.className = "cas-aviso-renovacion" + (mRen ? " cerrada" : " oculto");
+    }
+  }
+
+  /** Muestra las tarifas del período activo (vienen del backend/gestor). */
+  function aplicarTarifas(tarifas) {
+    if (!tarifas) return;
+    var a = Number(tarifas.metal) || 15;
+    var c = Number(tarifas.melamina) || 20;
+    var set = function (id, valor) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = valor;
+    };
+    set("tarifa-metal", a);
+    set("tarifa-melamina", c);
+    set("tarifa-metal-pago", a);
+    set("tarifa-melamina-pago", c);
   }
 
   function mostrarErrorEstado(msg) {

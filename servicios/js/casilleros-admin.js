@@ -93,7 +93,7 @@ function entrar() {
   sesionGuardar(TOKEN_TS_KEY, String(Date.now())); // renovar timestamp en cada ingreso
   toggle("vista-login", false); toggle("vista-dash", true);
   toggle("btn-salir", true);
-  cargarResumen(); cargarLista(); cargarPlano();
+  cargarResumen(); cargarPeriodo(); cargarLista(); cargarPlano();
 }
 
 function mostrarLogin() {
@@ -123,7 +123,18 @@ function cargarResumen() {
     setText("s-cobrado", "S/ " + (rec.cobrado || 0));
     setText("s-pendiente", "S/ " + (rec.pendiente || 0));
     if (r.semestre) setSemestrePill(r.semestre);
-    if (r.reservasHabilitadas !== undefined) mostrarAvisoReservas(r.reservasHabilitadas);
+    else {
+      var pill = document.getElementById("semestre-pill");
+      if (pill) pill.classList.add("oculto");
+    }
+    var tar = r.tarifas || {};
+    if (tar.metal != null && tar.melamina != null) {
+      setText("stats-nota", "Recaudación estimada por tarifa del período: metal (A) S/ " + tar.metal +
+        ", melamina (C) S/ " + tar.melamina + ". No reemplaza el registro contable.");
+      setText("ley-a", tar.metal);
+      setText("ley-c", tar.melamina);
+    }
+    if (r.reservasHabilitadas !== undefined) mostrarAvisoReservas(r.reservasHabilitadas, r.motivoPausa);
   }).catch(function () {});
 }
 
@@ -776,19 +787,8 @@ function rechazar(codigo, motivo) {
     .catch(function (e) { alert(errMsg(e, "Error.")); sesionCaida(e); });
 }
 
-function archivarSemestre() {
-  if (!confirm("¿Cerrar el semestre actual?\n\nSe archivarán TODOS los registros del REGISTRO al HISTORIAL y los casilleros volverán a Disponible. Esta acción no se puede deshacer.")) return;
-  api({ accion: "admin", op: "archivar", tok: TOKEN })
-    .then(function (r) {
-      if (!r.ok) { alert(r.error || "No se pudo archivar."); return; }
-      alert(r.detalle || "Semestre archivado.");
-      despuesDeCambio();
-    })
-    .catch(function (e) { alert(errMsg(e, "Error.")); sesionCaida(e); });
-}
-
 function despuesDeCambio() {
-  cargarResumen(); cargarLista(); cargarPlano();
+  cargarResumen(); cargarPeriodo(); cargarLista(); cargarPlano();
   if (casilleroSeleccionado) cargarFicha(casilleroSeleccionado);
 }
 
@@ -798,6 +798,498 @@ function sesionCaida(e) {
     mostrarLogin();
   }
 }
+
+/* ════════════════════════════════════════════════════════════
+   GESTIÓN DE SEMESTRE — período, vigencia, vencidos y cierre
+════════════════════════════════════════════════════════════ */
+var periodoActual = null;
+var cierreCodigo  = "";
+var modoPeriodo   = "nuevo";
+
+function fechaLegible(iso) {
+  var p = String(iso || "").split("-");
+  return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : (iso || "—");
+}
+
+/** Suma días a una fecha ISO (solo para vista previa en el formulario). */
+function sumarDiasAdmin(iso, dias) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return "";
+  var d = new Date(Date.parse(iso + "T00:00:00Z") + Number(dias || 0) * 86400000);
+  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+}
+
+function cargarPeriodo() {
+  return api({ accion: "admin", op: "periodos", tok: TOKEN })
+    .then(function (r) {
+      if (!r || !r.ok) { sesionCaida(r && r.error); return; }
+      periodoActual = r;
+      renderPeriodo(r);
+    })
+    .catch(function (e) { sesionCaida(e); });
+}
+
+function renderPeriodo(d) {
+  var per = d.activo;
+  var ven = d.ventana || {};
+  setText("per-titulo", per ? (per.tipo || "Lectivo") + " activo: " + per.codigo : "Sin período activo");
+  setText("per-sub", per
+    ? "Vigencia: " + fechaLegible(per.inicio) + " al " + fechaLegible(per.fin) +
+      " · Los registros Activos vencen el " + fechaLegible(per.fin) + "."
+    : "El portal está pausado. Activa el siguiente período para reanudar reservas y renovaciones.");
+
+  var badge = document.getElementById("per-badge");
+  badge.className = "badge " + (per ? (d.vencido ? "b-vencido" : (ven.activa ? "b-obs" : "b-activo")) : "b-liberado");
+  badge.textContent = per ? (d.vencido ? "Vencido" : (ven.activa ? "Renovación" : "Activo")) : "Pausado";
+
+  setText("per-dias", (d.diasRestantes == null) ? "—" : (d.diasRestantes < 0 ? "Vencido" : d.diasRestantes));
+  setText("per-vencen7", d.porVencer7 || 0);
+  setText("per-activos", (d.conteo && d.conteo["Activo"]) || 0);
+  setText("per-revision", (d.conteo && d.conteo["En Observación"]) || 0);
+
+  var boxVen = document.getElementById("per-ventana");
+  if (boxVen) {
+    if (per && ven.configurada) {
+      var estadoVen = ven.activa ? "En curso" : (ven.cerrada ? "Cerrada" : "Próxima");
+      boxVen.textContent = "Ventana de renovación (" + estadoVen + "): " +
+        fechaLegible(ven.inicio) + " al " + fechaLegible(ven.fin) + " (" + ven.dias +
+        " día(s)). Reservas nuevas desde el " + fechaLegible(ven.aperturaReservas) +
+        ". Sin renovación en plazo, el casillero queda libre para cualquiera.";
+      boxVen.className = "periodo-ventana" + (ven.activa ? " en-curso" : "");
+    } else {
+      boxVen.textContent = "";
+      boxVen.className = "periodo-ventana oculto";
+    }
+  }
+
+  var av = document.getElementById("per-aviso");
+  if (d.aviso) {
+    av.textContent = d.aviso;
+    av.classList.remove("oculto");
+    av.classList.toggle("vencido", !!d.vencido);
+  } else {
+    av.textContent = "";
+    av.classList.add("oculto");
+    av.classList.remove("vencido");
+  }
+
+  toggle("per-acciones-activo", !!per);
+  toggle("per-acciones-vacio", !per);
+  toggle("per-form-extender", false);
+  if (per) {
+    document.getElementById("per-nueva-fin").value = per.fin || "";
+    document.getElementById("per-tarifa-a").value = per.tarifaMetal;
+    document.getElementById("per-tarifa-c").value = per.tarifaMelamina;
+  }
+  renderHistorialPeriodos(d.periodos || []);
+}
+
+function renderHistorialPeriodos(lista) {
+  var box = document.getElementById("per-historial");
+  box.innerHTML = "";
+  if (!lista.length) {
+    box.textContent = "Sin períodos registrados.";
+    return;
+  }
+  var tabla = document.createElement("table");
+  var thead = document.createElement("thead");
+  var trH = document.createElement("tr");
+  ["Código", "Tipo", "Inicio", "Fin", "Estado", "Registros", "Tarifas", "Renovación"].forEach(function (h) {
+    var th = document.createElement("th"); th.textContent = h; trH.appendChild(th);
+  });
+  thead.appendChild(trH); tabla.appendChild(thead);
+
+  var tbody = document.createElement("tbody");
+  lista.forEach(function (p) {
+    var tr = document.createElement("tr");
+    [p.codigo, p.tipo || "Lectivo", fechaLegible(p.inicio), fechaLegible(p.fin), p.estado,
+      String(p.registros || 0), "A S/ " + p.tarifaMetal + " · C S/ " + p.tarifaMelamina,
+      p.renovDias > 0 ? fechaLegible(p.renovInicio) + " → " + fechaLegible(p.renovFin) + " (" + p.renovDias + "d)" : "—"
+    ].forEach(function (v) {
+      var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  tabla.appendChild(tbody);
+  box.appendChild(tabla);
+}
+
+/** Descarga CSV generados por el backend (sin HTML ni hojas nuevas). */
+function descargarCsv(tipo, msgId) {
+  return api({ accion: "admin", op: "csv", tok: TOKEN, tipo: tipo })
+    .then(function (r) {
+      var archivos = r.archivos && r.archivos.length
+        ? r.archivos
+        : [{ nombre: r.nombre || ("export_" + tipo + ".csv"), csv: r.csv || "" }];
+      archivos.forEach(function (a) {
+        var blob = new Blob([a.csv], { type: "text/csv;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = a.nombre || "respaldo.csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      });
+      if (msgId) setText(msgId, (r.detalle || "Descarga lista.") +
+        (archivos.length > 1 ? " (" + archivos.length + " archivos)" : ""));
+    })
+    .catch(function (e) {
+      if (msgId) setText(msgId, "Error: " + errMsg(e, "No se pudo exportar."));
+      sesionCaida(e);
+    });
+}
+
+function abrirCierre() {
+  if (!periodoActual || !periodoActual.activo) return;
+  cierreCodigo = periodoActual.activo.codigo;
+  setText("cierre-lead", "Cierre de " + cierreCodigo + " · vigencia hasta " +
+    fechaLegible(periodoActual.activo.fin) + ".");
+  setText("cierre-codigo", cierreCodigo);
+  setText("cierre-previa", "Cargando vista previa…");
+  setText("cierre-error", "");
+  setText("cierre-csv-msg", "");
+  document.getElementById("cierre-confirmar").value = "";
+  document.getElementById("btn-cierre-ejecutar").disabled = true;
+  document.getElementById("modal-cierre").classList.add("abierto");
+
+  api({ accion: "admin", op: "vistaprevia", tok: TOKEN })
+    .then(function (r) {
+      if (!r || !r.ok) { setText("cierre-previa", (r && r.error) || "No se pudo cargar la vista previa."); return; }
+      var obs = (periodoActual.conteo && periodoActual.conteo["En Observación"]) || 0;
+      var act = (periodoActual.conteo && periodoActual.conteo["Activo"]) || 0;
+      var lineas = [
+        "Registros Activos: " + act,
+        "Activos con fecha vencida (se marcarán Vencido): " + r.total,
+        "En revisión (deben resolverse antes de cerrar): " + obs
+      ];
+      if (r.muestra && r.muestra.length) lineas.push("Ejemplos: " + r.muestra.join(", "));
+      if (obs > 0) lineas.push("Aprueba o rechaza esas reservas antes de continuar.");
+      setText("cierre-previa", lineas.join("\n"));
+    })
+    .catch(function (e) { setText("cierre-previa", errMsg(e, "No se pudo cargar la vista previa.")); });
+}
+
+function cerrarCierre() {
+  document.getElementById("modal-cierre").classList.remove("abierto");
+}
+
+/** Abre el formulario de período en modo 'nuevo' o 'configurar' (activo). */
+function mostrarFormPeriodo(modo) {
+  modoPeriodo = modo;
+  var per = (periodoActual && periodoActual.activo) || null;
+  var tar = (periodoActual && periodoActual.tarifas) || { metal: 15, melamina: 20 };
+  setText("np-error", "");
+  document.getElementById("form-periodo").reset();
+
+  var edicion = (modo === "configurar" && !!per);
+  setText("modal-periodo-titulo", edicion ? "Configurar semestre" : "Activar período");
+  setText("modal-periodo-lead", edicion
+    ? "Ajusta vigencia, tipo, tarifas y ventana de renovación del período activo sin cambiar su código ni archivar registros."
+    : "El portal permanece pausado hasta que actives un período. Los registros y casilleros continúan como quedaron tras el cierre.");
+  setText("btn-np-submit", edicion ? "Guardar configuración" : "Activar período");
+
+  var fCodigo = document.getElementById("np-codigo");
+  fCodigo.value = edicion ? per.codigo : "";
+  fCodigo.readOnly = edicion;
+  document.getElementById("np-tipo").value = edicion ? (per.tipo || "Lectivo") : "Lectivo";
+  document.getElementById("np-inicio").value = edicion ? (per.inicio || "") : "";
+  document.getElementById("np-fin").value = edicion ? (per.fin || "") : "";
+  document.getElementById("np-tarifa-a").value = edicion ? per.tarifaMetal : tar.metal;
+  document.getElementById("np-tarifa-c").value = edicion ? per.tarifaMelamina : tar.melamina;
+  document.getElementById("np-dias").value = edicion ? (per.renovDias || 0) : 0;
+  document.getElementById("np-notas").value = edicion ? (per.notas || "") : "";
+  actualizarPreviewVentana();
+  document.getElementById("modal-periodo").classList.add("abierto");
+  setTimeout(function () { (edicion ? document.getElementById("np-dias") : fCodigo).focus(); }, 100);
+}
+
+function abrirPeriodo() { mostrarFormPeriodo("nuevo"); }
+function abrirConfigurarPeriodo() {
+  if (periodoActual && periodoActual.activo) mostrarFormPeriodo("configurar");
+}
+function cerrarPeriodo() {
+  document.getElementById("modal-periodo").classList.remove("abierto");
+}
+
+/** Vista previa en vivo del rango de renovación y apertura de reservas nuevas. */
+function actualizarPreviewVentana() {
+  var ini = document.getElementById("np-inicio").value;
+  var fin = document.getElementById("np-fin").value;
+  var dias = Math.floor(Number(document.getElementById("np-dias").value) || 0);
+  var el = document.getElementById("np-ventana-preview");
+  var codigo = document.getElementById("np-codigo").value.toUpperCase();
+  var tipo = document.getElementById("np-tipo");
+  if (!tipo.dataset.manual && /-V$|VAC|VERANO/.test(codigo)) tipo.value = "Vacacional";
+
+  var texto = "Sin ventana exclusiva: renovaciones y reservas nuevas están abiertas desde el inicio.";
+  if (dias > 0 && /^\d{4}-\d{2}-\d{2}$/.test(ini)) {
+    var finVen = sumarDiasAdmin(ini, dias - 1);
+    if (fin && finVen > fin) finVen = fin;
+    texto = "Ventana de renovación: " + fechaLegible(ini) + " al " + fechaLegible(finVen) +
+            " · Reservas nuevas desde el " + fechaLegible(sumarDiasAdmin(finVen, 1)) + ".";
+  }
+  if (dias > 30) texto = "La ventana no puede superar los 30 días.";
+  setText("np-ventana-preview", texto);
+}
+
+/* Extender vigencia del período activo */
+document.getElementById("btn-per-extender").addEventListener("click", function () {
+  var f = document.getElementById("per-form-extender");
+  var abrir = f.classList.contains("oculto");
+  toggle("per-form-extender", abrir);
+  setText("per-extender-msg", "");
+  if (abrir && periodoActual && periodoActual.activo)
+    document.getElementById("per-nueva-fin").value = periodoActual.activo.fin || "";
+});
+document.getElementById("btn-per-extender-cancelar").addEventListener("click", function () {
+  toggle("per-form-extender", false);
+});
+document.getElementById("btn-per-extender-aplicar").addEventListener("click", function () {
+  var fin = document.getElementById("per-nueva-fin").value;
+  var recalc = document.getElementById("per-recalcular").checked;
+  if (!fin) { setText("per-extender-msg", "Elige la nueva fecha fin."); return; }
+  setText("per-extender-msg", "Aplicando…");
+  api({ accion: "admin", op: "extendervigencia", tok: TOKEN, fin: fin, recalcular: recalc })
+    .then(function (r) {
+      setText("per-extender-msg", r.detalle || "Vigencia actualizada.");
+      toggle("per-form-extender", false);
+      despuesDeCambio();
+    })
+    .catch(function (e) {
+      setText("per-extender-msg", "Error: " + errMsg(e, "No se pudo extender."));
+      sesionCaida(e);
+    });
+});
+
+/* Marcar vencidos (sin liberar casilleros) */
+document.getElementById("btn-per-vencidos").addEventListener("click", function () {
+  api({ accion: "admin", op: "vistaprevia", tok: TOKEN })
+    .then(function (r) {
+      var total = (r && r.total) || 0;
+      if (!confirm("Se marcarán como Vencido " + total +
+        " registro(s) Activo(s) con fecha pasada.\n\nNo se liberarán casilleros automáticamente. ¿Continuar?")) return;
+      return api({ accion: "admin", op: "vencidos", tok: TOKEN }).then(function (x) {
+        alert(x.detalle || "Listo.");
+        despuesDeCambio();
+      });
+    })
+    .catch(function (e) { alert(errMsg(e, "No se pudo marcar vencidos.")); sesionCaida(e); });
+});
+
+/* Tarifas del período activo */
+document.getElementById("btn-per-tarifas").addEventListener("click", function () {
+  var a = Number(document.getElementById("per-tarifa-a").value);
+  var c = Number(document.getElementById("per-tarifa-c").value);
+  if (!(a > 0) || !(c > 0)) { setText("per-tarifas-msg", "Ingresa tarifas mayores a cero."); return; }
+  setText("per-tarifas-msg", "Guardando…");
+  api({ accion: "admin", op: "tarifas", tok: TOKEN, tarifaMetal: a, tarifaMelamina: c })
+    .then(function (r) {
+      setText("per-tarifas-msg", r.detalle || "Tarifas guardadas.");
+      despuesDeCambio();
+    })
+    .catch(function (e) {
+      setText("per-tarifas-msg", "Error: " + errMsg(e, "No se pudo guardar."));
+      sesionCaida(e);
+    });
+});
+
+/* Cierre asistido */
+document.getElementById("btn-per-cerrar").addEventListener("click", abrirCierre);
+document.getElementById("btn-cierre-csv").addEventListener("click", function () {
+  descargarCsv("respaldo", "cierre-csv-msg");
+});
+document.getElementById("cierre-confirmar").addEventListener("input", function () {
+  document.getElementById("btn-cierre-ejecutar").disabled =
+    this.value.trim().toUpperCase() !== cierreCodigo;
+});
+document.getElementById("btn-cierre-ejecutar").addEventListener("click", function () {
+  var btn = this;
+  setText("cierre-error", "");
+  btn.disabled = true; btn.textContent = "Cerrando…";
+  api({ accion: "admin", op: "cerrarsemestre", tok: TOKEN,
+    codigo: document.getElementById("cierre-confirmar").value.trim() })
+    .then(function (r) {
+      btn.disabled = false; btn.textContent = "Cerrar semestre";
+      cerrarCierre();
+      alert((r && r.detalle) || "Semestre cerrado.");
+      despuesDeCambio();
+      abrirPeriodo();
+    })
+    .catch(function (e) {
+      btn.disabled = false; btn.textContent = "Cerrar semestre";
+      setText("cierre-error", errMsg(e, "No se pudo cerrar el semestre."));
+      sesionCaida(e);
+    });
+});
+document.getElementById("modal-cierre").addEventListener("click", function (ev) {
+  if (ev.target === this) cerrarCierre();
+});
+
+/* Activar / configurar período */
+document.getElementById("btn-per-abrir").addEventListener("click", abrirPeriodo);
+document.getElementById("btn-per-configurar").addEventListener("click", abrirConfigurarPeriodo);
+["np-inicio", "np-dias", "np-codigo", "np-fin"].forEach(function (id) {
+  document.getElementById(id).addEventListener("input", actualizarPreviewVentana);
+});
+document.getElementById("np-tipo").addEventListener("change", function () {
+  this.dataset.manual = "1";
+});
+document.getElementById("form-periodo").addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  var btn = document.getElementById("btn-np-submit");
+  var err = document.getElementById("np-error");
+  err.textContent = ""; btn.disabled = true;
+  var edicion = modoPeriodo === "configurar";
+  api({
+    accion: "admin", op: edicion ? "configurarperiodo" : "nuevoperiodo", tok: TOKEN,
+    codigo: document.getElementById("np-codigo").value.trim(),
+    tipo: document.getElementById("np-tipo").value,
+    inicio: document.getElementById("np-inicio").value,
+    fin: document.getElementById("np-fin").value,
+    tarifaMetal: Number(document.getElementById("np-tarifa-a").value),
+    tarifaMelamina: Number(document.getElementById("np-tarifa-c").value),
+    diasRenovacion: document.getElementById("np-dias").value,
+    notas: document.getElementById("np-notas").value.trim()
+  })
+    .then(function (r) {
+      btn.disabled = false;
+      cerrarPeriodo();
+      alert((r && r.detalle) || (edicion ? "Configuración guardada." : "Período activado."));
+      despuesDeCambio();
+    })
+    .catch(function (e) {
+      btn.disabled = false;
+      err.textContent = errMsg(e, edicion ? "No se pudo guardar la configuración." : "No se pudo activar el período.");
+      sesionCaida(e);
+    });
+});
+document.getElementById("modal-periodo").addEventListener("click", function (ev) {
+  if (ev.target === this) cerrarPeriodo();
+});
+
+/* CSV desde Opciones avanzadas */
+document.getElementById("btn-csv-recaudacion").addEventListener("click", function () {
+  descargarCsv("recaudacion");
+});
+document.getElementById("btn-csv-respaldo").addEventListener("click", function () {
+  descargarCsv("respaldo");
+});
+
+/* ════════════════════════════════════════════════════════════
+   ESTADÍSTICAS HISTÓRICAS (solo lectura)
+═══════════════════════════════════════════════════════════ */
+function abrirEstadisticas() {
+  document.getElementById("modal-estadisticas").classList.add("abierto");
+  setText("estadisticas-cuerpo", "Cargando…");
+  api({ accion: "admin", op: "estadisticas", tok: TOKEN })
+    .then(function (r) {
+      if (!r || !r.ok) { setText("estadisticas-cuerpo", (r && r.error) || "No se pudieron cargar."); return; }
+      renderEstadisticas(r);
+    })
+    .catch(function (e) {
+      setText("estadisticas-cuerpo", "Error: " + errMsg(e, "No se pudieron cargar."));
+      sesionCaida(e);
+    });
+}
+
+function cerrarEstadisticas() {
+  document.getElementById("modal-estadisticas").classList.remove("abierto");
+}
+
+function tablaEstadistica(titulo, encabezados, filas) {
+  var wrap = document.createElement("div");
+  wrap.className = "est-bloque";
+  var h = document.createElement("h4");
+  h.textContent = titulo;
+  wrap.appendChild(h);
+  if (!filas.length) {
+    var vacio = document.createElement("p");
+    vacio.className = "est-vacio";
+    vacio.textContent = "Sin datos.";
+    wrap.appendChild(vacio);
+    return wrap;
+  }
+  var tabla = document.createElement("table");
+  var thead = document.createElement("thead");
+  var trH = document.createElement("tr");
+  encabezados.forEach(function (t) {
+    var th = document.createElement("th"); th.textContent = t; trH.appendChild(th);
+  });
+  thead.appendChild(trH); tabla.appendChild(thead);
+  var tbody = document.createElement("tbody");
+  filas.forEach(function (fila) {
+    var tr = document.createElement("tr");
+    fila.forEach(function (v) {
+      var td = document.createElement("td"); td.textContent = String(v == null ? "—" : v); tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  tabla.appendChild(tbody);
+  wrap.appendChild(tabla);
+  return wrap;
+}
+
+function renderEstadisticas(d) {
+  var box = document.getElementById("estadisticas-cuerpo");
+  box.innerHTML = "";
+  var s = d.resumen || {};
+  var resumen = document.createElement("div");
+  resumen.className = "est-resumen";
+  [
+    ["Registros históricos", s.registros || 0],
+    ["Activos hoy", s.activos || 0],
+    ["Renovaciones", s.renovaciones || 0],
+    ["Períodos", s.periodos || 0],
+    ["Metal (A)", (s.metal || 0) + " (" + (s.pctMetal || 0) + "%)"],
+    ["Melamina (C)", (s.melamina || 0) + " (" + (s.pctMelamina || 0) + "%)"],
+    ["Ciclo que más alquila", (s.masAlquilaCiclo ? s.masAlquilaCiclo.ciclo + " · " + s.masAlquilaCiclo.total : "—")],
+    ["Período con más alquileres", (s.masAlquilaPeriodo ? s.masAlquilaPeriodo.codigo + " · " + s.masAlquilaPeriodo.total : "—")],
+    ["Casillero más alquilado", (s.casilleroMasAlquilado ? s.casilleroMasAlquilado.casillero + " · " + s.casilleroMasAlquilado.total : "—")]
+  ].forEach(function (par) {
+    var c = document.createElement("div");
+    var b = document.createElement("b"); b.textContent = par[1];
+    var sp = document.createElement("span"); sp.textContent = par[0];
+    c.appendChild(b); c.appendChild(sp);
+    resumen.appendChild(c);
+  });
+  box.appendChild(resumen);
+
+  box.appendChild(tablaEstadistica("Alquileres por período",
+    ["Código", "Tipo", "Vigencia", "Total", "Activos", "Renovaciones", "Recaudación est."],
+    (d.porPeriodo || []).map(function (p) {
+      return [p.codigo, p.tipo, fechaLegible(p.inicio) + " – " + fechaLegible(p.fin),
+        p.total, p.activos, p.renovaciones, "S/ " + p.recaudacionEstimada];
+    })));
+  box.appendChild(tablaEstadistica("Alquileres por ciclo",
+    ["Ciclo", "Total", "Activos", "Renovaciones", "Metal", "Melamina"],
+    (d.porCiclo || []).map(function (c) {
+      return [c.ciclo, c.total, c.activos, c.renovaciones, c.metal, c.melamina];
+    })));
+  box.appendChild(tablaEstadistica("Por material y posición física (módulo / fila / columna)",
+    ["Módulo", "Serie", "Total", "Metal", "Melamina"],
+    (d.porBloque || []).map(function (b) {
+      return [b.bloque, b.serie, b.total, b.metal, b.melamina];
+    })));
+  box.appendChild(tablaEstadistica("Casilleros más alquilados",
+    ["Casillero", "Material", "Posición", "Veces"],
+    (d.casillerosTop || []).map(function (c) {
+      return [c.casillero, c.serie, c.posicion, c.total];
+    })));
+  box.appendChild(tablaEstadistica("Primeros alquileres (fecha, posición y material)",
+    ["Fecha", "Período", "Casillero", "Posición", "Material", "Ciclo"],
+    (d.primeros || []).map(function (p) {
+      return [fechaLegible(p.fecha), p.semestre, p.casillero, p.posicion, p.material, p.ciclo];
+    })));
+}
+
+document.getElementById("btn-estadisticas").addEventListener("click", abrirEstadisticas);
+document.getElementById("btn-estadisticas-csv").addEventListener("click", function () {
+  descargarCsv("estadisticas");
+});
+document.getElementById("modal-estadisticas").addEventListener("click", function (ev) {
+  if (ev.target === this) cerrarEstadisticas();
+});
 
 /* ════════════════════════════════════════════════════════════
    CONFIGURACIÓN — diagnóstico y mantenimiento desde el panel
@@ -820,7 +1312,7 @@ function revisarConfig() {
         return;
       }
       renderDiagnostico(r.data);
-      pintarToggleReservas(r.data.reservasHabilitadas);
+      pintarToggleReservas(r.data.reservasHabilitadas, r.data.motivoPausa);
     })
     .catch(function (e) { reportarConfig("Error: " + errMsg(e, "sin respuesta.")); sesionCaida(e); });
 }
@@ -839,9 +1331,9 @@ function renderDiagnostico(d) {
   reportarConfig(lineas.join("\n"));
 }
 
-function pintarToggleReservas(activo) {
+function pintarToggleReservas(activo, motivo) {
   document.getElementById("cfg-reservas-estado").textContent =
-    activo ? "Habilitadas" : "DESHABILITADAS (el portal rechaza registrar/renovar)";
+    activo ? "Habilitadas" : "DESHABILITADAS — " + (motivo || "el portal rechaza registrar/renovar");
   document.getElementById("cfg-reservas-toggle").checked = !!activo;
 }
 
@@ -849,7 +1341,7 @@ document.getElementById("btn-config").addEventListener("click", abrirConfig);
 document.getElementById("btn-cfg-revisar").addEventListener("click", revisarConfig);
 
 document.getElementById("btn-cfg-aplicar").addEventListener("click", function () {
-  if (!confirm("¿Aplicar configuración?\n\nCrea las hojas que falten, siembra casilleros faltantes y fija el semestre desde la configuración del backend. No borra datos ni cambia la contraseña.")) return;
+  if (!confirm("¿Aplicar configuración?\n\nCrea las hojas que falten y siembra casilleros faltantes. No altera el período activo, no borra datos ni cambia la contraseña.")) return;
   reportarConfig("Aplicando configuración (puede tardar unos segundos)…");
   api({ accion: "admin", op: "aplicarconfig", tok: TOKEN })
     .then(function (r) {
@@ -881,10 +1373,10 @@ document.getElementById("cfg-reservas-toggle").addEventListener("change", functi
   var activo = this.checked;
   var el = this;
   api({ accion: "admin", op: "reservas", tok: TOKEN, activo: activo })
-    .then(function () {
-      pintarToggleReservas(activo);
-      mostrarAvisoReservas(activo);
-      cargarResumen();
+    .then(function (r) {
+      pintarToggleReservas(activo, r.detalle || "");
+      mostrarAvisoReservas(activo, (r.detalle && activo) ? "" : undefined);
+      cargarResumen(); cargarPeriodo();
     })
     .catch(function (e) {
       el.checked = !activo;
@@ -907,10 +1399,11 @@ function reportarConfig(texto) {
   document.getElementById("cfg-reporte").textContent = texto || "";
 }
 
-function mostrarAvisoReservas(activo) {
+function mostrarAvisoReservas(activo, motivo) {
   var aviso = document.getElementById("aviso-reservas");
   if (activo) { aviso.textContent = ""; return; }
-  aviso.textContent = "Las reservas y renovaciones del portal están deshabilitadas. Actívalas desde Configuración."
+  aviso.textContent = motivo ||
+    "Las reservas y renovaciones del portal están deshabilitadas. Revisa «Gestión de semestre».";
 }
 
 
@@ -1029,7 +1522,6 @@ document.getElementById("btn-historial").addEventListener("click", function () {
   modoVista = (modoVista === "archivo") ? "activo" : "archivo";
   this.textContent = (modoVista === "archivo") ? "Semestre activo" : "Historial";
   document.getElementById("btn-nuevo").classList.toggle("oculto", modoVista === "archivo");
-  document.getElementById("btn-archivar").classList.toggle("oculto", modoVista === "archivo");
   if (modoVista === "archivo") {
     filtroActual = "";
     document.querySelectorAll(".filtro").forEach(function (x) { x.classList.remove("on"); });
@@ -1041,8 +1533,6 @@ document.getElementById("btn-historial").addEventListener("click", function () {
   }
   cargarLista();
 });
-document.getElementById("btn-archivar").addEventListener("click", archivarSemestre);
-
 /* ════════════════════════════════════════════════════════════
    MODAL NUEVA RESERVA — abrir / cerrar
 ════════════════════════════════════════════════════════════ */
@@ -1274,6 +1764,10 @@ document.addEventListener("keydown", function (ev) {
   if (document.getElementById("lightbox").classList.contains("abierto")) { cerrarLightbox(); return; }
   if (document.getElementById("modal-detalle").classList.contains("abierto")) { cerrarDetalle(); return; }
   if (document.getElementById("modal-reserva").classList.contains("abierto")) { cerrarReserva(); return; }
+  if (document.getElementById("modal-cierre").classList.contains("abierto")) { cerrarCierre(); return; }
+  if (document.getElementById("modal-periodo").classList.contains("abierto")) { cerrarPeriodo(); return; }
+  if (document.getElementById("modal-config").classList.contains("abierto")) { cerrarConfig(); return; }
+  if (document.getElementById("modal-clave").classList.contains("abierto")) { cerrarClave(); return; }
 });
 
 /* ════════════════════════════════════════════════════════════
