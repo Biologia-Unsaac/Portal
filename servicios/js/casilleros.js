@@ -306,7 +306,7 @@
     document.getElementById("form-inscripcion").reset();
     var drop = document.getElementById("drop");
     var input = document.getElementById("f-vaucher");
-    drop.innerHTML = "Arrastra o haz clic para subir el voucher";
+    drop.textContent = "Arrastra o haz clic para subir el voucher";
     drop.appendChild(input);
     mensaje("resp-modal", "", false);
   }
@@ -754,7 +754,7 @@
 
     function mostrarArchivo() {
       var f = input.files[0];
-      drop.innerHTML = f ? "Adjuntado: " + f.name : "Arrastra o haz clic para subir el voucher";
+      drop.textContent = f ? "Adjuntado: " + f.name : "Arrastra o haz clic para subir el voucher";
       drop.appendChild(input);
     }
   }
